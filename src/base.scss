@@ -1,42 +1,21 @@
 @use "variables" as *;
-
-// Configure Bulma and load only the parts the site uses
-@use "bulma/sass/utilities" with (
-    $family-primary: $font-family,
-    $widescreen-enabled: false,
-    $fullhd-enabled: false
-);
-@use "bulma/sass/base" with (
-    $body-background-color: $background,
-    $body-color: $text-secondary,
-    $body-size: 24px
-);
-@use "bulma/sass/themes/light";
-@use "bulma/sass/themes/dark";
-@use "bulma/sass/themes/setup";
-@use "bulma/sass/layout/container";
-@use "bulma/sass/elements/title" with (
-    $title-color: $text-primary,
-    $title-weight: 600,
-    $subtitle-color: $text-primary
-);
-@use "bulma/sass/grid/columns";
-@use "bulma/sass/layout/section";
-@use "bulma/sass/helpers/spacing";
-@use "bulma/sass/helpers/typography";
-
-// The site is always dark, so use Bulma's dark theme whatever the OS setting is
-:root {
-    @include light.light-theme;
-    @include dark.dark-theme;
-    @include setup.setup-theme;
-}
+@use "bulma/sass/base/minireset";
 
 html {
     scroll-behavior: smooth;
-    font-display: block;
+    background: #080b12;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    text-size-adjust: 100%;
 }
 
-.mt-8 {
-    margin-top: 2rem !important;
+body {
+    --mono: #{$font-family};
+    --body: 'Fira Sans', system-ui, sans-serif;
+    color: $text-secondary;
+    font: 400 1em/1.5 var(--mono);
 }
+
+a { text-decoration: none; }
+button { font: inherit; }

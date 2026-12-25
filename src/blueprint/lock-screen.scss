@@ -1,0 +1,80 @@
+.blueprint-stage .panel {
+  overflow: hidden;
+  opacity: var(--lit);
+  color: #f7f8fb;
+  font-family: var(--mono);
+
+  .status, .shortcuts {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    opacity: calc(1 - var(--unlock));
+  }
+
+  .status {
+    top: 3.45%;
+    transform: translateY(-50%);
+    font-size: calc(var(--mm) * 2.65);
+    font-weight: 600;
+    svg { width: 15%; }
+  }
+
+  .padlock {
+    position: absolute;
+    left: 47.5%;
+    width: 5%;
+    top: 7%;
+    opacity: calc(1 - var(--unlock) * 2.4);
+    stroke-width: 2.2;
+    path { transform: translateY(calc(var(--unlock) * -30%)); }
+  }
+
+  time {
+    position: absolute;
+    top: 14.1%;
+    width: 100%;
+    text-align: center;
+    font-size: calc(var(--mm) * 3.45);
+    font-weight: 600;
+    letter-spacing: -.055em;
+    opacity: calc(1 - var(--unlock));
+    transform: translateY(calc((1 - var(--lit)) * 12% - var(--unlock) * 55%));
+    span {
+      display: block;
+      margin-top: .06em;
+      font-size: calc(var(--mm) * 17);
+      line-height: 1;
+      font-weight: 700;
+      letter-spacing: -.075em;
+      padding-right: .075em;
+      font-variant-numeric: tabular-nums;
+      b { position: relative; bottom: .09em; font-weight: inherit; }
+    }
+  }
+
+  .unlock {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: auto;
+    outline-offset: -5px;
+    &[hidden] { display: none; }
+    &:active { cursor: grabbing; }
+  }
+
+  .shortcuts {
+    bottom: 3.1%;
+    transform: translateY(calc(var(--unlock) * 50%));
+    svg {
+      width: 13%;
+      padding: 3%;
+      fill: currentColor;
+      stroke: none;
+      border-radius: 50%;
+      background: #dce5ff25;
+    }
+  }
+}

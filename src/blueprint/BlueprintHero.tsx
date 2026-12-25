@@ -1,26 +1,81 @@
-import { useEffect, useRef } from 'react'
-import markup from './markup.html?raw'
-import { BlueprintScene } from './scene.js'
+import { useEffect, useRef, useState } from 'react'
+import mark from '../images/logo.svg'
+import { LockScreen } from './LockScreen'
+import { mountAnimation } from './animation'
 import './blueprint.scss'
 
-// Swap the design's asset tokens for the URLs Vite gives the bundled images
-const assetUrls = import.meta.glob<string>('./assets/*.png', { eager: true, query: '?url', import: 'default' })
-const html = markup
-  .replace(/%asset:(\w+)%/g, (_, name: string) => assetUrls[`./assets/${name}.png`])
-  .replaceAll('%base%', import.meta.env.BASE_URL)
+const links = [
+  ['GitHub', 'https://github.com/adrianblancode'],
+  ['LinkedIn', 'https://linkedin.com/in/adrianblancode'],
+  ['CV', `${import.meta.env.BASE_URL}files/Adrian_Blanco_CV.pdf`],
+  ['Email', 'mailto:adrianblancode@gmail.com'],
+]
 
-// The scene drives its own DOM (scroll, drag and per-frame 3D transforms),
-// so React renders the markup once and hands it over
+function Arrow() {
+  return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M3 3h10v10" /></svg>
+}
+
 function BlueprintHero() {
-  const rootRef = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLElement>(null)
+  const [ready, setReady] = useState<boolean>()
 
-  useEffect(() => {
-    const scene = new BlueprintScene()
-    scene.mount(rootRef.current!)
-    return () => scene.unmount()
-  }, [])
+  useEffect(() => mountAnimation(root.current!, setReady), [])
 
-  return <div className="blueprint" ref={rootRef} dangerouslySetInnerHTML={{ __html: html }} />
+  return (
+    <section ref={root} id="intro" aria-label="Introduction" tabIndex={-1}
+      className={`blueprint${ready === undefined ? ' is-loading' : ready ? ' is-ready' : ' is-static'}`}>
+      <div className="blueprint-stage">
+        <a className="skip" href="#work">Skip to selected work</a>
+        <header>
+          <a className="home" href="#intro" aria-label="Adrian Blanco, back to introduction">
+            <img src={mark} alt="" />
+          </a>
+          <nav aria-label="Links">
+            {links.map(([name, href]) => (
+              <a key={name} href={href} target={name === 'CV' ? '_blank' : undefined} rel="noreferrer">
+                {name}<Arrow />
+              </a>
+            ))}
+          </nav>
+        </header>
+
+        <div className="greeting">
+          <h1>Adrian <br />Blanco<span>.</span></h1>
+          <p>Software Engineer</p>
+          <p className="location">
+            <svg viewBox="0 0 16 18" aria-hidden="true">
+              <path d="M8 17C5 13 2 10 2 7a6 6 0 0 1 12 0c0 3-3 6-6 10Z" />
+              <circle cx="8" cy="7" r="2" />
+            </svg>
+            Copenhagen, Denmark
+          </p>
+        </div>
+
+        <div className="ground" aria-hidden="true" />
+        <canvas className="device" aria-label="A three-dimensional phone assembling as you scroll" />
+        <LockScreen />
+        <svg className="power-click" aria-hidden="true" viewBox="-24 -12 24 24">
+          <path d="M-6 0h-8 M-5.2 -3l-6.9 -4 M-5.2 3l-6.9 4" />
+        </svg>
+        <div className="boot" aria-hidden="true">
+          <div>Powered by <span>adrian</span></div>
+        </div>
+        <div className="bio">
+          <h2 lang="sv">Hej<span>!</span></h2>
+          <p>I’m Adrian Blanco, a Swedish software engineer living in Copenhagen.</p>
+          <p>Over the past decade, I’ve worked on everything from Android apps and backend to hardware and operating systems.</p>
+          <a href="#work">View my work <Arrow /></a>
+        </div>
+
+        <footer>
+          <a className="explore" href="#work">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v19m-8-8 8 8 8-8" /></svg>
+            <span>Scroll to assemble</span>
+          </a>
+        </footer>
+      </div>
+    </section>
+  )
 }
 
 export default BlueprintHero

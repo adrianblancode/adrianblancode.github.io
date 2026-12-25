@@ -1,148 +1,227 @@
+import { useLayoutEffect } from 'react'
 import BlueprintHero from './blueprint/BlueprintHero'
+import Showcase, { bontouchCase, framnaCase, playBeyondPlay, showcases, sjFeature } from './Showcase'
 import ok from './images/ok_logo.png'
 import paypal from './images/paypal-logo.png'
-import coop from './images/coop-showcase.png'
-import sj from './images/sj-logo.png'
-import goahead from './images/goahead-showcase.png'
-import whitelines from './images/whitelines-showcase.jpg'
+import coop from './images/coop.svg'
+import postnord from './images/postnord.svg'
+import sj from './images/sj.svg'
+import bbc from './images/bbc.svg'
+import goahead from './images/goahead.svg'
+import whitelines from './images/whitelines.svg'
 import tekniska from './images/tekniska-logo.jpg'
+import lisbon from './images/work/droidcon-lisbon.jpg'
 import './App.scss'
 
-function App() {
+const files = import.meta.env.BASE_URL + 'files/'
+const talk = 'https://www.youtube.com/watch?v=_Nt0maXX3zk'
+
+interface Project {
+  company: string
+  logo: string
+  id: string
+  gallery: keyof typeof showcases
+  paragraphs: string[]
+  links?: [title: string, url: string, icon?: string][]
+}
+
+const projects: Project[] = [
+  {
+    company: 'OK', id: 'ok', logo: ok, gallery: 'ok',
+    paragraphs: [
+      'I’m the Android platform lead for OK’s apps at Framna in Copenhagen.',
+      'With over a million users, OK is one of Denmark’s biggest apps. Drivers use it for EV charging, fuel, parking and car washes.',
+      'I migrated the Android app from Java threads to Kotlin coroutines overnight and presented the work at droidcon Lisbon.',
+    ],
+    links: [
+      ['Case study', framnaCase],
+      ['Google Play', 'https://play.google.com/store/apps/details?id=dk.ok.android.findtank&hl=da'],
+      ['droidcon talk', talk],
+    ],
+  },
+  {
+    company: 'PayPal', id: 'paypal', logo: paypal, gallery: 'zettle',
+    paragraphs: [
+      'I worked on PayPal’s Zettle Terminal, a handheld payment terminal running an operating system based on the Android Open Source Project (AOSP).',
+      'This involved the entire stack, from Android and backend development down to the operating system and hardware level.',
+      'I also developed new features for the Zettle Payments SDK, which powers millions of transactions every week. I built in-app tipping from scratch for international markets, integrated Venmo for the US market and created a dedicated accessible payment flow for customers with vision or hearing impairments.',
+    ],
+    links: [['Watch the film', 'https://www.youtube.com/watch?v=00LU2zrlL5U']],
+  },
+  {
+    company: 'Coop', id: 'coop', logo: coop, gallery: 'coop',
+    paragraphs: [
+      'As Android platform lead, I led the development of Coop’s grocery app from the ground up. It grew into one of the largest e-commerce apps in the Nordics, serving hundreds of thousands of users.',
+      'I was responsible for the Android architecture, code reviews and engineering practices within the team.',
+    ],
+    links: [
+      ['Case study', bontouchCase],
+      ['Google Play', 'https://play.google.com/store/apps/details?id=se.nansen.coop'],
+    ],
+  },
+  {
+    company: 'Swedish Railways (SJ)', id: 'sj', logo: sj, gallery: 'sj',
+    paragraphs: [
+      'I built a suite of Android apps for Swedish Railways (SJ), Sweden’s largest train operator.',
+      'Staff use the apps every day to manage and maintain trains across Sweden and check passengers’ tickets.',
+      'The BBC filmed a conductor using the app to scan a ticket stored on a microchip in a passenger’s hand.',
+    ],
+    links: [['Watch the feature', sjFeature, bbc]],
+  },
+  {
+    company: 'PostNord', id: 'postnord', logo: postnord, gallery: 'postnord',
+    paragraphs: [
+      'I built an Android app that lets PostNord customers scan and print parcel labels at service points.',
+      'I also developed the hardware integrations over USB and Bluetooth.',
+    ],
+  },
+  {
+    company: 'Go-Ahead', id: 'go-ahead', logo: goahead, gallery: 'goahead',
+    paragraphs: [
+      'Go-Ahead is one of the UK’s largest bus operators. I helped rewrite its apps for passengers planning journeys and buying tickets across the UK.',
+      'In the months leading up to launch, I moved to our London office to lead the Android experience.',
+    ],
+  },
+  {
+    company: 'Whitelines', id: 'whitelines', logo: whitelines, gallery: 'whitelines',
+    paragraphs: [
+      'Whitelines Link lets you scan and organize handwritten notes. I developed a major Android release that introduced a new visual design and new ways to scan notes.',
+    ],
+    links: [['Google Play', 'https://play.google.com/store/apps/details?id=se.whitelines.link']],
+  },
+  {
+    company: 'Tekniska Museet', id: 'tekniska', logo: tekniska, gallery: 'tekniska',
+    paragraphs: [
+      'I co-founded Susumi, where we built interactive mixed reality experiences using Kinect and Unity.',
+      'Tekniska Museet (National Museum of Science and Technology) featured our work in Play Beyond Play, an exhibition exploring the history of video games.',
+    ],
+    links: [['Play Beyond Play', playBeyondPlay]],
+  },
+]
+
+function External({ href, children, label, icon }: { href: string, children: string, label?: string, icon?: string }) {
   return (
-    <div id="app">
-      <BlueprintHero />
-      <Experience />
-    </div>
+    <a className="external" href={href} target="_blank" rel="noreferrer" aria-label={label}>
+      {icon && <img src={icon} alt="" />}
+      {children}
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M3 3h10v10" /></svg>
+    </a>
   )
 }
 
-interface ProjectItemProps{
-  imgSrc: string,
-  imgAltText: string,
-  title: string,
-  descriptions: string[]
+function Work() {
+  return (
+    <section id="work" aria-labelledby="work-title">
+      <header>
+        <h2 id="work-title">Selected work<span>.</span></h2>
+        <External href={files + 'Adrian_Blanco_CV.pdf'}>Full CV</External>
+      </header>
+      <div className="projects">
+        {projects.map(({ company, id, logo, gallery, paragraphs, links }) => (
+          <article id={id} key={id} className={showcases[gallery].shots.length > 1 ? 'featured' : 'compact'}>
+            <div className="project-copy">
+              <h3 className="brand"><img src={logo} alt={company} /></h3>
+              <div className="story">
+                {paragraphs.map(text => <p key={text}>{text}</p>)}
+              </div>
+              {links && (
+                <div className="project-links">
+                  {links.map(([title, url, icon]) => (
+                    <External key={url} href={url} icon={icon} label={company + ' · ' + title}>{title}</External>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Showcase gallery={showcases[gallery]} />
+          </article>
+        ))}
+      </div>
+    </section>
+  )
 }
 
-function Experience() {
-
-  const projectItems: ProjectItemProps[] = [
-    {
-      imgSrc : ok,
-      imgAltText : "OK logo",
-      title : "OK",
-      descriptions : [
-        "Leading the development of the OK apps as platform lead for Android.",
-        "<a href=\"https://play.google.com/store/apps/details?id=dk.ok.android.findtank&hl=da\">OK at Google Play</a>"
-      ]
-    },
-    {
-      imgSrc : paypal,
-      imgAltText : "PayPal logo",
-      title : "PayPal",
-      descriptions : [
-        "Zettle Terminal is PayPal's leading payment terminal.",
-        "I worked on building the operating system for the Zettle Terminal hardware, based on AOSP.",
-        "I developed new payment features for the Zettle Android SDK serving millions of users, such as accessibility payment flows, tipping for global markets and Venmo payments for the US market.",
-        // "Developed Venmo payments in Zettle Android for the US market"
-        "<a href=\"https://www.youtube.com/watch?v=00LU2zrlL5U\">Zettle Terminal at YouTube</a>"
-      ]
-    },
-    {
-      imgSrc : coop,
-      imgAltText : "Coop Showcase",
-      title : "Coop",
-      descriptions : [
-        "Coop is one of the largest grocery store chains in the Nordics, with a strong focus on online shopping.",
-        "I led the development of the new Coop app for Android as platform lead, building one of the largest ecommerce apps in the Nordics from the ground up and serving hundreds of thousands of users.",
-        "As platform lead I ensured high technical quality through technical leadership, architecture, software engineering best practices, code reviews, among others.",
-        "<a href=\"https://play.google.com/store/apps/details?id=se.nansen.coop\">Coop at Google Play</a>"
-      ]
-    },
-    {
-      imgSrc : sj,
-      imgAltText : "SJ logo",
-      title : "Swedish Railways (SJ)",
-      descriptions : [
-        "SJ is the largest train operator in Sweden.",
-        "I worked with developing the internal apps for SJ that are used for scanning tickets and managing trains all across Sweden.",
-        "<a href=\"https://www.bbc.com/news/av/technology-41178142\">SJ ticket scanning app featured on BBC</a>"
-      ]
-    },
-    {
-      imgSrc : goahead,
-      imgAltText : "GoAhead Showcase",
-      title : "GoAhead",
-      descriptions : [
-        "GoAhead is one of the largest bus operators in the UK.",
-        "I worked with GoAhead as a developer for the ground up rewrite of their bus apps handling passenger travel and tickets for buses all across the UK.",
-        "During the final months of the project I relocated to the London office to lead the app experience for the Android platform."
-      ]
-    },
-    {
-      imgSrc : whitelines,
-      imgAltText : "Whitelines Showcase",
-      title : "Whitelines",
-      descriptions : [
-        "Whitelines Link is an app to scan and organize your notes.",
-        "For the Android version, I developed a new major release including a redesign of the app with a new design language and new scanning features.",
-        "<a href=\"https://play.google.com/store/apps/details?id=se.whitelines.link\">Whitelines Link at Google Play</a>"
-      ]
-    },
-    {
-      imgSrc : tekniska,
-      imgAltText : "Tekniska Museet logo",
-      title : "Swedish National Museum of Science and Technology (Tekniska Museet)",
-      descriptions : [
-        "I developed interactive mixed reality experiences using Kinect and Unity, which were featured in an exhibit about the history of video games.",
-        "<a href=\"https://www.tekniskamuseet.se/en/discover/exhibitions/play-beyond-play/\">Play Beyond Play at Tekniska Museet</a>"
-      ]
-    },
-  ]
-
+function Background() {
   return (
-    <div>
-      <section className="section experience" id="work">
-        <div className="container">
-          <h2 className="title is-5">My work</h2>
-
-          {
-            projectItems.map((item, i) => {
-              return (
-                  <ProjectItem {...item} key={"p" + i}/>
-              )
-            })
-          }
-
+    <div className="background">
+      <section id="speaking" aria-labelledby="speaking-title">
+        <div>
+          <h2 id="speaking-title">Speaking<span>.</span></h2>
+          <h3>droidcon Lisbon 2026</h3>
+          <h4>Bridging Threads and Coroutines: <span>Behavior-Compatible</span> Interop at Million-Line Scale</h4>
+          <p>I presented how I migrated a million lines of OK’s code from threads to coroutines overnight by rewriting three files in an internal threading library, without changing callers or the codebase.</p>
+          <External href="https://proandroiddev.com/switching-a-million-lines-of-code-from-java-threads-to-kotlin-coroutines-by-rewriting-three-files-6ba428bf8566">Read the article on ProAndroidDev</External>
+        </div>
+        <a className="talk" href={talk} target="_blank" rel="noreferrer" aria-label="Watch my droidcon Lisbon talk on YouTube">
+          <img src={lisbon} width="1280" height="720" loading="lazy" decoding="async" alt="Threads and Coroutines Interop" />
+          <span className="external">
+            Watch the talk
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M3 3h10v10" /></svg>
+          </span>
+        </a>
+      </section>
+      <section aria-labelledby="education-title">
+        <h2 id="education-title">Education<span>.</span></h2>
+        <div>
+          <h3>KTH Royal Institute of Technology</h3>
+          <h4>Master of Science, Computer Science</h4>
+          <small>Stockholm, Sweden · 2011–2016</small>
+          <p>I specialized in Computer Graphics and graduated with a 4.6/5.0 average. I studied abroad at KAIST in South Korea.</p>
+          <p>For my master’s thesis, I built FastBrush, an OpenGL painting system for mobile devices. It simulated brush physics several times faster than comparable state-of-the-art methods.</p>
+          <External href={files + 'Simulating_High_Detail_Brush_Painting_on_Mobile_Devices.pdf'}>Read my thesis</External>
+        </div>
+      </section>
+      <section aria-labelledby="project-title">
+        <h2 id="project-title">Side projects<span>.</span></h2>
+        <div className="side-projects">
+          <article>
+            <h3>Cheddar</h3>
+            <p>A Hacker News reader for Android, written in Kotlin with Jetpack Compose.</p>
+            <figure>
+              <blockquote cite="https://github.com/adrianblancode/Cheddar#media">
+                “Well-designed social news readers of this caliber do not come very often”
+              </blockquote>
+              <figcaption>XDA Developers</figcaption>
+            </figure>
+            <div className="project-links">
+              <External href="https://github.com/adrianblancode/Cheddar" label="Cheddar source on GitHub">Source on GitHub</External>
+              <External href="https://play.google.com/store/apps/details?id=co.adrianblan.cheddar">Google Play</External>
+            </div>
+          </article>
+          <article>
+            <h3>rgbc</h3>
+            <p>A Game Boy Color emulator in Rust, based on the Sharp SM83 CPU.</p>
+            <External href="https://github.com/adrianblancode/rgbc" label="rgbc source on GitHub">Source on GitHub</External>
+          </article>
         </div>
       </section>
     </div>
   )
 }
 
-function ProjectItem(props: ProjectItemProps) {
+export default function App() {
+  // On a direct visit the browser can resolve the fragment before React
+  // has rendered the projects. Preserve restored positions on back/forward.
+  useLayoutEffect(() => {
+    if (location.hash && !window.scrollY) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
+    }
+  }, [])
 
   return (
-    <div className="columns mb-6 is-4 is-variable">
-      <div className="projectitem column is-4-tablet mt-1">
-        <a href={props.imgSrc} target="_blank" rel="noopener noreferrer">
-          <img src={props.imgSrc} className="portfolio-image" alt={props.imgAltText} />
-        </a>
+    <main id="app">
+      <BlueprintHero />
+      <div className="portfolio">
+        <Work />
+        <Background />
+        <footer>
+          <a href="mailto:adrianblancode@gmail.com">adrianblancode@gmail.com</a>
+          <nav aria-label="Footer">
+            <External href="https://github.com/adrianblancode">GitHub</External>
+            <External href="https://linkedin.com/in/adrianblancode">LinkedIn</External>
+            <a href="#intro">Back to top ↑</a>
+          </nav>
+        </footer>
       </div>
-      <div className="projectitem column is-8-tablet ">
-        <h3 className="subtitle is-6 mb-2">{props.title}</h3>
-
-        {
-          props.descriptions.map((desc, i) => {
-            return (
-              <p className="is-size-7" key={i} dangerouslySetInnerHTML={{__html: desc}} />
-            )
-          })
-        }
-
-    </div>
-  </div>
+    </main>
   )
 }
-
-export default App

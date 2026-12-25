@@ -1,9 +1,433 @@
-.projectitem {
-    p:not(:last-child) {
-        margin-bottom: 12px;
-    }
+#app {
+  --ember: #ff3b39;
+  --night: #080b12;
+  --content-gutter: max(clamp(6%, 22% - 145px, 10%), 50% - 520px);
+  @media (max-width: 840px) {
+    --content-gutter: max(7vw, 50vw - 290px);
+  }
 }
+html:has(.viewer[open]) { overflow: hidden; }
 
-.portfolio-image {
-    border-radius: 16px;
+.portfolio {
+  // Keep the text and images within 1040px on wide displays.
+  --gutter: var(--content-gutter);
+  --space: clamp(56px, 6.8vw, 108px);
+  --column-gap: min(5vw, 68px);
+  --rule: 1px solid #29303d;
+  --accent: var(--ember);
+  background: var(--night);
+  color: #cdd4e4;
+  font: 400 clamp(1rem, 1.2vw, 1.0625rem)/1.6 var(--mono);
+  letter-spacing: -.012em;
+
+  header, footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  h2 {
+    font-size: clamp(38px, 4.3vw, 58px);
+    font-weight: 600;
+    letter-spacing: -.065em;
+    line-height: 1.1;
+    span { color: var(--accent); }
+  }
+  a {
+    color: inherit;
+    transition: color .2s;
+    &:hover { color: var(--accent); }
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .external {
+    display: inline-flex;
+    gap: .55em;
+    align-items: center;
+    font-weight: 500;
+    font-size: .875rem;
+    line-height: 1.5;
+    color: #c1ccdf;
+    padding-block: .5em;
+    svg {
+      width: 1.06em;
+      height: 1.06em;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+    }
+  }
+  p, blockquote {
+    font-family: var(--body);
+    letter-spacing: normal;
+  }
+  p {
+    text-wrap: pretty;
+    max-width: 62ch;
+  }
+  p + p { margin-top: .8em; }
+
+  #work {
+    padding: var(--space) var(--gutter) 0;
+    & > header {
+      color: #f7f9ff;
+      margin-bottom: clamp(32px, 3.6vw, 60px);
+    }
+    article {
+      border-top: var(--rule);
+      display: grid;
+      align-items: center;
+      column-gap: 8%;
+    }
+    .project-links {
+      margin-top: .7em;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .35em 1.6em;
+      &:has(> :nth-child(3)) {
+        container-type: inline-size;
+        column-gap: clamp(10px, 100% - 360px, 1.6em);
+        @container (max-width: 390px) {
+          .external {
+            font-size: clamp(.8125rem, 4cqw, .875rem);
+            gap: .25em;
+            svg { width: .9em; }
+          }
+        }
+      }
+    }
+    .featured {
+      grid-template-columns: minmax(0, 1fr) 42%;
+      padding-block: clamp(36px, 3.55vw, 48px);
+      .brand { font-size: .84em; margin-bottom: 1.15em; }
+    }
+    .compact {
+      padding-block: clamp(30px, 2.8vw, 40px);
+      grid-template-columns: minmax(0, 1fr) 28%;
+      column-gap: 9%;
+      .brand { font-size: .8em; height: 2em; margin-bottom: 1.15em; }
+      .story p { max-width: 58ch; }
+      .showcase svg { width: 26px; padding: 5px; inset: auto 8px 8px auto; }
+    }
+  }
+  #sj .external img { height: 1.15em; width: auto; filter: invert(1); margin-right: .18em; }
+
+  .gallery, .viewer {
+    button {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      svg { width: 1.45em; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    }
+    figcaption, .slide-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5em;
+    }
+    .slide-controls {
+      white-space: nowrap;
+      gap: 0;
+      font-variant-numeric: tabular-nums;
+      button {
+        width: 44px;
+        height: 44px;
+        color: #bdc6da;
+        font-size: 21px;
+        &:hover { color: var(--accent); }
+      }
+    }
+  }
+  .gallery {
+    min-width: 0;
+    .slide-controls {
+      justify-content: flex-end;
+      font-size: .8125rem;
+      color: #a7b3c9;
+      margin: 4px -12px -8px 0;
+    }
+    .showcase {
+      position: relative;
+      display: block;
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      overflow: hidden;
+      background: #111520;
+      border-radius: 6px;
+      touch-action: pan-y pinch-zoom;
+      cursor: zoom-in;
+      .preview { display: block; width: 100%; height: 100%; }
+      img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .phone-screenshot { object-fit: contain; background: white; }
+      svg {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        background: #080b12ad;
+        color: white;
+        border-radius: 4px;
+        padding: 5px;
+        width: 28px;
+      }
+      @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+        .preview { transition: scale .42s ease-out; }
+        &:hover .preview { scale: 1.025; }
+      }
+    }
+  }
+  #ok .showcase img { object-position: center top; }
+  #sj .showcase img { object-position: 23% center; }
+  #sj .photos .phone-screenshot { object-position: 14% center; }
+  #go-ahead .showcase, #go-ahead .photos {
+    container-type: inline-size;
+    background: #102455 center / cover;
+    .backdrop { position: absolute; inset: 0; }
+    .preview {
+      display: block;
+      position: absolute;
+      left: 36%;
+      top: 18%;
+      width: 49%;
+      height: auto;
+      aspect-ratio: 305 / 670;
+      overflow: hidden;
+      border-radius: 10% / 4.55%;
+      transform: rotate(23deg);
+      transform-origin: center top;
+      box-shadow: .4cqw .8cqw #202734, .8cqw 2cqw 2cqw #02061c9c, 2cqw 4.5cqw 7cqw #02081ca6;
+      // Front phone bounds in the original 1200 × 847 two-screen graphic.
+      img {
+        position: absolute;
+        width: calc(1200 / 305 * 100%);
+        max-width: none;
+        height: auto;
+        left: calc(-97 / 305 * 100%);
+        top: calc(-133 / 670 * 100%);
+      }
+    }
+  }
+  #go-ahead .photos {
+    position: relative;
+    overflow: hidden;
+    width: min(100%, 108dvh);
+    height: auto;
+    aspect-ratio: 3 / 2;
+    margin-inline: auto;
+    background-image: url('./images/work/go-ahead-seat-full.webp');
+  }
+  .viewer {
+    margin: auto;
+    padding: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border: none;
+    background: transparent;
+    color: #f7f9ff;
+    &::backdrop { background: #080b12; }
+    &[open] { display: grid; place-items: center; }
+    button {
+      display: grid;
+      place-items: center;
+      height: 44px;
+      width: 44px;
+      font-size: 22px;
+      &:hover { color: var(--accent); }
+    }
+    .dismiss {
+      position: absolute;
+      top: max(8px, 2.5dvh);
+      right: 3vw;
+      svg { width: 24px; }
+    }
+    figure { width: min(91vw, 1180px, 124dvh); }
+    .photos {
+      height: min(80vw, 72dvh, 775px);
+      display: grid;
+      place-items: center;
+      touch-action: pan-y pinch-zoom;
+      user-select: none;
+      .preview { display: contents; }
+      img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+      grid-template: 100% / 100%;
+      // Reserve the same space across slides so the next button stays put.
+      &:has(.phone-screenshot) { height: min(146vw, 72dvh, 775px); }
+      .phone-screenshot { width: auto; aspect-ratio: .58; object-fit: cover; }
+    }
+    figcaption {
+      margin-top: clamp(10px, 2dvh, 24px);
+      font-size: clamp(.875rem, 1.15vw, 1rem);
+      .slide-controls { margin-left: auto; }
+      a, span { color: #bdc6da; }
+      span { white-space: nowrap; }
+    }
+    @media (max-height: 520px) {
+      .photos, .photos:has(.phone-screenshot) { height: 63dvh; }
+    }
+  }
+
+  // The original raster lockups have larger built-in margins than
+  // the vector marks. Align the ink with the first line of the story.
+  .brand {
+    position: relative;
+    overflow: hidden;
+    width: 10em;
+    height: 3.2em;
+    img {
+      display: block;
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 100%;
+      max-width: none;
+    }
+  }
+  // Drop the white matte on the print logos.
+  #ok .brand, #paypal .brand, #tekniska .brand { mix-blend-mode: screen; }
+  #ok .brand { width: 6.4em; background: #ff383a; }
+  #ok .brand img {
+    width: 8.9em;
+    left: -1.51em;
+    filter: invert(1) grayscale(1) brightness(1.65);
+    mix-blend-mode: multiply;
+  }
+  #paypal .brand img { width: 11.6em; left: -1.18em; filter: invert(1) hue-rotate(180deg) brightness(1.1); }
+  #coop .brand img { width: 9.25em; top: 39%; left: -1.11em; }
+  #postnord .brand img { width: 8.55em; }
+  #sj .brand img { width: 4.65em; left: -.17em; }
+  #go-ahead .brand img { width: 9.25em; filter: brightness(1.4); }
+  #whitelines .brand img { width: 9.9em; }
+  #work #tekniska .brand { height: 2.85em; }
+  #tekniska .brand img { width: 12em; left: -1.81em; }
+
+  .background, footer {
+    margin-inline: var(--gutter);
+  }
+  .background section {
+    display: grid;
+    grid-template-columns: 27% minmax(0, 1fr);
+    column-gap: var(--column-gap);
+    border-top: var(--rule);
+    padding-block: clamp(36px, 3.6vw, 48px);
+    h2 {
+      font-size: clamp(22px, 2.6vw, 28px);
+      font-weight: 500;
+      letter-spacing: -.05em;
+      color: #f7f9ff;
+    }
+    h3 {
+      font-size: clamp(17px, 1.48vw, 19px);
+      color: #f7f9ff;
+      font-weight: 500;
+      letter-spacing: -.025em;
+      line-height: 1.4;
+    }
+    h4 {
+      margin-top: .55em;
+      font-size: .95em;
+      font-weight: 500;
+      letter-spacing: -.02em;
+      line-height: 1.45;
+      text-wrap: balance;
+      span { white-space: nowrap; }
+    }
+    small { display: block; color: #bdc6da; font-size: .9em; margin-top: .4em; }
+    p { margin-top: .8em; }
+    .external { margin-top: .65em; }
+  }
+  .side-projects {
+    article + article { margin-top: 2em; }
+    figure {
+      margin: 1em 0 0;
+      padding-left: 1em;
+      border-left: 2px solid #475265;
+    }
+    blockquote { margin: 0; text-wrap: balance; }
+    figcaption {
+      margin-top: .35em;
+      color: #a9b5cb;
+      font-size: .9em;
+    }
+    .project-links { display: flex; flex-wrap: wrap; column-gap: 1.5em; }
+  }
+  footer {
+    padding-block: 36px 56px;
+    border-top: var(--rule);
+    color: #bdc6da;
+    font-size: clamp(.875rem, 1.1vw, 1rem);
+    nav, a { display: flex; align-items: center; }
+    nav { gap: clamp(16px, 2.4vw, 40px); }
+    .external { color: inherit; font-size: inherit; }
+    .external:hover { color: var(--accent); }
+  }
+
+  @media (max-width: 840px) {
+    #work .featured, .background section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    #work .featured {
+      row-gap: 1em;
+      padding-block: 32px 24px;
+    }
+    .background section { padding-block: 32px; }
+    h2 { font-size: clamp(25px, 7.6vw, 46px); }
+    .background section h2 { margin-bottom: .85em; }
+    footer {
+      flex-wrap: wrap;
+      gap: 1.4em;
+      nav { width: 100%; }
+      nav a:last-child { margin-left: auto; }
+    }
+  }
+  @media (max-width: 620px) {
+    #work .compact {
+      grid-template-columns: 1fr min(31%, 132px);
+      grid-template-areas: 'logo image' 'text text' 'links links';
+      .project-copy { display: contents; }
+      .brand { grid-area: logo; margin-bottom: 0; }
+      .gallery { grid-area: image; }
+      .story { grid-area: text; margin-top: .9em; }
+      .project-links { grid-area: links; }
+    }
+    #work .compact .showcase svg { width: 21px; padding: 3px; inset: auto 5px 5px auto; }
+    #work #whitelines .showcase svg { inset-inline: 5px auto; }
+  }
+  @media (max-width: 360px) {
+    footer nav {
+      font-size: .8125rem;
+      gap: 12px;
+      flex-wrap: wrap;
+      a { white-space: nowrap; }
+      .external { gap: .35em; }
+    }
+  }
+  #speaking {
+    grid-template-columns: minmax(0, 1fr) 36%;
+    align-items: center;
+    h3 { margin-top: 1.15em; }
+    .talk {
+      display: block;
+      img { display: block; width: 100%; border-radius: 6px; }
+      .external { margin-top: .55em; }
+      &:hover .external { color: var(--accent); }
+    }
+    @media (max-width: 840px) {
+      grid-template-columns: 1fr;
+      gap: 1.4em;
+      h3 { margin-top: 0; }
+    }
+  }
+  @media (max-width: 640px) {
+    .viewer .photos:not(:has(.phone-screenshot:not([hidden]))) { height: min(61vw, 72dvh); }
+    .viewer figcaption { margin-top: 6px; }
+  }
 }
