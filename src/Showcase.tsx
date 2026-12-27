@@ -1,6 +1,5 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import home from './images/work/ok-home-hd.webp'
-import charging from './images/work/ok-charging.webp'
 import station from './images/work/ok-station.webp'
 import parking from './images/work/ok-parking.webp'
 import wash from './images/work/ok-wash.webp'
@@ -21,7 +20,7 @@ import exhibition from './images/work/play-beyond-play.webp'
 
 export const framnaCase = 'https://framna.com/cases/ok'
 export const bontouchCase = 'https://products.bontouch.com/case/coop'
-export const sjFeature = 'https://www.bbc.com/news/av/technology-41178142'
+export const sjFeature = { label: 'BBC feature', href: 'https://www.bbc.com/news/av/technology-41178142' }
 export const playBeyondPlay = 'https://www.tekniskamuseet.se/en/exhibitions/playbeyondplay/'
 const paypalPhotos = 'https://newsroom.paypal-corp.com/image'
 const framna = { label: 'Case study', href: framnaCase }
@@ -46,7 +45,6 @@ export const showcases = {
     name: 'OK',
     shots: [
       { src: home, alt: 'Nearby chargers, car washes and fuel pumps in the OK app' },
-      { src: charging, alt: 'Charging cable plugged into a red electric car', source: framna },
       { src: parking, alt: 'Three OK app screens showing how to find and pay for parking', source: framna },
       { src: station, alt: 'Driver at an OK charging station', source: framna },
       { src: wash, alt: 'OK’s car wash flow from selecting a wash to getting the receipt', source: framna },
@@ -71,7 +69,7 @@ export const showcases = {
   sj: {
     name: 'Swedish Railways',
     shots: [
-      { src: ticketCheck, alt: 'An SJ crew member checking a passenger’s ticket on an Android phone', source: { label: 'BBC News · 0:40', href: sjFeature } },
+      { src: ticketCheck, alt: 'An SJ crew member checking a passenger’s ticket on an Android phone', source: sjFeature },
       { src: faults, alt: 'SJ’s Komfortfel app showing reported faults by carriage and a button to report damage', portrait: true },
     ],
   },
@@ -105,10 +103,40 @@ export default function Showcase({ gallery }: { gallery: Gallery }) {
   const multiple = shots.length > 1
   const viewer = useRef<HTMLDialogElement>(null)
   const start = useRef<number | null>(null)
+  const inlineImage = useRef<HTMLImageElement>(null)
+  const expandedImage = useRef<HTMLImageElement>(null)
   const [active, setActive] = useState(0)
+  const [requested, setRequested] = useState(0)
+  const [preload, setPreload] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
-  const { src, preview, alt, source, portrait } = shots[active]
-  const move = (step: number) => setActive(i => (i + step + shots.length) % shots.length)
+  const { alt, source } = shots[active]
+  const previewClass = source === sjFeature ? 'preview bbc-frame' : 'preview'
+  const move = (step: number) => {
+    setFailed(false)
+    setRequested(i => (i + step + shots.length) % shots.length)
+  }
+
+  // Keep the visible image, its crop and its credit together until the
+  // incoming DOM images can paint. A newer swipe supersedes a pending one.
+  useEffect(() => {
+    if (requested === active) return
+    let cancelled = false
+    Promise.all([inlineImage.current?.decode(), expandedImage.current?.decode()]).then(
+      () => { if (!cancelled) setActive(requested) },
+      () => { if (!cancelled) setFailed(true) },
+    )
+    return () => { cancelled = true }
+  }, [requested, active, open])
+
+  const images = (expanded: boolean) => shots.map(({ src, preview, alt, portrait }, i) => (
+    <img key={src} src={expanded ? src : preview ?? src} alt={alt} draggable={false}
+      ref={i === requested ? (expanded ? expandedImage : inlineImage) : undefined}
+      hidden={i !== active} className={portrait ? 'phone-screenshot' : undefined}
+      style={expanded && preview ? { background: `url("${preview}") center / contain no-repeat` } : undefined}
+      loading={expanded || preload || (i === requested && requested !== active) ? 'eager' : 'lazy'}
+      fetchPriority={i === requested ? 'auto' : 'low'} />
+  ))
   const swiped = useRef(false)
   const swipe = {
     onPointerDown(e: PointerEvent) {
@@ -135,14 +163,17 @@ export default function Showcase({ gallery }: { gallery: Gallery }) {
   const controls = multiple && (
     <div className="slide-controls">
       <button type="button" aria-label="Previous image" onClick={() => move(-1)}>←</button>
-      <span aria-live="polite" aria-atomic="true">{active + 1} / {shots.length}</span>
+      <span aria-live="polite" aria-atomic="true" aria-busy={!failed && requested !== active}>
+        {failed ? 'Image unavailable' : `${active + 1} / ${shots.length}`}
+      </span>
       <button type="button" aria-label="Next image" onClick={() => move(1)}>→</button>
     </div>
   )
 
   return (
     <>
-      <figure className="gallery" aria-label={name + ' images'} onKeyDown={onKeyDown}>
+      <figure className="gallery" aria-label={name + ' images'} onKeyDown={onKeyDown}
+        onPointerEnter={() => setPreload(true)} onFocus={() => setPreload(true)}>
         <button className="showcase" type="button" aria-haspopup="dialog"
           aria-label={`Enlarge ${name} image: ${alt}`} {...swipe}
           onClick={e => {
@@ -153,10 +184,7 @@ export default function Showcase({ gallery }: { gallery: Gallery }) {
           {backdrop && (
             <img className="backdrop" src={backdrop} alt="" loading="lazy" decoding="async" draggable={false} />
           )}
-          <span className="preview">
-            <img src={preview ?? src} alt={alt} loading="lazy" decoding="async" draggable={false}
-              className={portrait ? 'phone-screenshot' : undefined} />
-          </span>
+          <span className={previewClass}>{images(false)}</span>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M10 20H4v-6m0 6 6-6" /></svg>
         </button>
         {controls}
@@ -171,12 +199,7 @@ export default function Showcase({ gallery }: { gallery: Gallery }) {
         {open && (
           <figure>
             <div className="photos" {...swipe}>
-              <span className="preview">
-                {shots.map(({ src, alt, portrait }, i) => (
-                  <img key={src} src={src} alt={alt} draggable={false} hidden={i !== active}
-                    className={portrait ? 'phone-screenshot' : undefined} />
-                ))}
-              </span>
+              <span className={previewClass}>{images(true)}</span>
             </div>
             {(source || multiple) && <figcaption>
               {source && <a href={source.href} target="_blank" rel="noreferrer">{source.label} ↗</a>}

@@ -109,7 +109,6 @@ html:has(.viewer[open]) { overflow: hidden; }
       .showcase svg { width: 26px; padding: 5px; inset: auto 8px 8px auto; }
     }
   }
-  #sj .external img { height: 1.15em; width: auto; filter: invert(1); margin-right: .18em; }
 
   .gallery, .viewer {
     button {
@@ -161,7 +160,7 @@ html:has(.viewer[open]) { overflow: hidden; }
       cursor: zoom-in;
       .preview { display: block; width: 100%; height: 100%; }
       img {
-        display: block;
+        &:not([hidden]) { display: block; }
         width: 100%;
         height: 100%;
         object-fit: cover;
@@ -185,7 +184,30 @@ html:has(.viewer[open]) { overflow: hidden; }
   }
   #ok .showcase img { object-position: center top; }
   #sj .showcase img { object-position: 23% center; }
-  #sj .photos .phone-screenshot { object-position: 14% center; }
+  #sj .bbc-frame {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 6%;
+      right: 4%;
+      width: clamp(50px, 14%, 96px);
+      aspect-ratio: 560 / 160;
+      background: url('./images/bbc.svg') center / contain no-repeat;
+      filter: invert(1);
+      pointer-events: none;
+    }
+  }
+  #sj .photos {
+    container-type: size;
+    .phone-screenshot { object-position: 14% center; }
+    // Keep the logo inside the 16:9 video frame when the viewer is letterboxed.
+    .bbc-frame {
+      display: block;
+      width: min(100%, 100cqh * 16 / 9);
+      aspect-ratio: 16 / 9;
+    }
+  }
   #go-ahead .showcase, #go-ahead .photos {
     container-type: inline-size;
     background: #102455 center / cover;
@@ -221,7 +243,7 @@ html:has(.viewer[open]) { overflow: hidden; }
     height: auto;
     aspect-ratio: 3 / 2;
     margin-inline: auto;
-    background-image: url('./images/work/go-ahead-seat-full.webp');
+    background-image: url('./images/work/go-ahead-seat-full.webp'), url('./images/work/go-ahead-seat.webp');
   }
   .viewer {
     margin: auto;
@@ -427,7 +449,7 @@ html:has(.viewer[open]) { overflow: hidden; }
     }
   }
   @media (max-width: 640px) {
-    .viewer .photos:not(:has(.phone-screenshot:not([hidden]))) { height: min(61vw, 72dvh); }
+    .viewer .photos:not(:has(.phone-screenshot)) { height: min(61vw, 72dvh); }
     .viewer figcaption { margin-top: 6px; }
   }
 }

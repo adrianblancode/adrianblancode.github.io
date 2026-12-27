@@ -1,6 +1,6 @@
 import { Group, MeshStandardMaterial, Path, Texture } from 'three'
 import { Layer } from './geometry'
-import { circle, face, finishes, outline, part, point, rounded, width } from './textures'
+import { circle, face, finishes, outline, part, point, rounded, underside, width } from './textures'
 
 const finish = (color: number, metalness: number, roughness: number) =>
   new MeshStandardMaterial({ color, metalness, roughness })
@@ -39,7 +39,17 @@ export function makePhone(maps: Texture[]) {
   display.ring(titanium, 0, 71.2, -2.89, 1.75, .085)
   part(display, rounded(62, 1227, 101, 1314, 5), film.screen, graphite, -2.72, .24)
   part(display, rounded(62, 1435, 133, 1488, 6), film.screen, graphite, -2.72, .24)
-  const glass = finish(0x030304, .22, .19)
+  const glass = finish(0x06080c, .58, .12)
+  // A softbox passing across the unpowered glass when the display is loose.
+  glass.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 ray = reflect(-normalize(vViewPosition), normal);
+      float panel = ray.x - .42*ray.y;
+      float sheen = smoothstep(-.86,-.28,panel) * (1.-smoothstep(-.28,-.24,panel));
+      outgoingLight += vec3(.034,.04,.05)*sheen;
+      #include <opaque_fragment>
+    `)
+  }
   display.slab(glass, 0, 0, -4.43, 68.5, 146.5, .05, 8.5, .01, Math.PI)
   const selfie = new Layer()
   selfie.disc(black, 0, 68.2, -4.48, 1.85, .05)
@@ -49,11 +59,16 @@ export function makePhone(maps: Texture[]) {
   display.slab(titanium, 0, 74, -4.42, 13, .43, .06, .2)
 
   chassis.frame(metal, .17, width, 150, 6.46, 9.8, 1.28)
+  // Graphite display bed, exposed when looking between the glass and rails.
+  underside(chassis, rounded(40, 37, 846, 1739, 107), film.structure, -3.06,
+    [61, 43, 594, 1183])
   chassis.slab(titanium, 0, 0, -2.25, 70, 148, 1.38, 9.2)
   // Only the lip carries the perimeter hardware. Crop the liner to the
   // inner cavity and give the rail a solid sidewall down to the floor.
   face(chassis, rounded(77, 56, 814, 1713, 74), film.structure, -1.54, [86, 45, 569, 1167])
-  const rails = rounded(31, 28, 855, 1748, 104)
+  // Keep the bevel of the inner liner inside the 9.8 mm outer radius.
+  // A tighter corner breaks through the metal halfway around the bend.
+  const rails = rounded(31, 28, 855, 1748, 113)
   // Wind the hole opposite the outer contour so the extruded normals
   // point into the cavity and the wall stays visible from either side.
   const cavity = rounded(79, 58, 812, 1711, 72)
@@ -82,14 +97,18 @@ export function makePhone(maps: Texture[]) {
   chassis.slab(titanium, 0, -75.11, 0, 7, .7, .17, .32, .06, 0, quarter)
 
   // The motherboard edge steps around the camera carrier, flash and screws.
-  part(board, outline(
+  const pcb = outline(
     259, 70, 281, 62, 380, 62, 389, 77, 389, 176, 401, 187, 498, 187, 515, 201,
     515, 251, 529, 260, 701, 260, 712, 273, 712, 291, 725, 297, 744, 297,
     748, 353, 761, 374, 761, 605, 748, 619, 591, 625, 578, 613, 573, 596,
     555, 589, 538, 594, 528, 605, 524, 626, 317, 626, 304, 607, 303, 581,
     289, 566, 289, 524, 300, 507, 300, 458, 290, 448, 290, 364, 299, 350,
     316, 349, 331, 338, 334, 309, 320, 291, 289, 287, 285, 254, 270, 239,
-  ), film.board, graphite, 1.37, 1.05)
+  )
+  part(board, pcb, film.board, graphite, 1.37, 1.05)
+  underside(board, pcb, film.board, .32, [341, 597, 745, 270])
+  underside(board, rounded(327, 323, 587, 545, 14), film.steelLiner, .29, [235, 687, 431, 813])
+  underside(board, rounded(605, 359, 736, 548, 8), film.steel, .29, [563, 1519, 698, 1666])
   for (const [left, top, right, bottom] of [
     [413, 334, 463, 399], [467, 339, 547, 418], [635, 305, 695, 354],
     [390, 488, 455, 557], [390, 577, 442, 617], [415, 438, 451, 470],
@@ -97,11 +116,15 @@ export function makePhone(maps: Texture[]) {
   part(board, rounded(625, 389, 673, 420, 3), film.steel, titanium, 2.07, .68)
   part(board, rounded(662, 474, 704, 525, 4), film.steel, titanium, 2.15, .76)
   part(board, circle(345, 270, 30), film.steel, titanium, 2.64, 1.55)
-  part(board, rounded(118, 650, 783, 687, 9), film.board, graphite, 1.88, .66)
+  const bus = rounded(118, 650, 783, 687, 9)
+  part(board, bus, film.board, graphite, 1.88, .66)
+  underside(board, bus, film.screen, 1.22, [53, 1237, 629, 1306])
   contacts(board, 465, 234, 11, 1.59)
   contacts(board, 540, 667, 12, 1.99)
-  part(audio, outline(391, 51, 524, 51, 547, 73, 713, 73, 742, 101, 742, 217,
-    723, 242, 538, 242, 517, 221, 517, 176, 392, 176), film.board, graphite, .69, .8)
+  const receiver = outline(391, 51, 524, 51, 547, 73, 713, 73, 742, 101, 742, 217,
+    723, 242, 538, 242, 517, 221, 517, 176, 392, 176)
+  part(audio, receiver, film.board, graphite, .69, .8)
+  underside(audio, receiver, film.structure, -.11, [276, 37, 572, 202])
   part(audio, rounded(529, 106, 731, 236, 19), film.steel, titanium, 2.41, 1.76)
   part(audio, rounded(401, 55, 489, 161, 11), film.steel, titanium, 2.33, 1.56)
 
@@ -112,14 +135,25 @@ export function makePhone(maps: Texture[]) {
   ]
   const carrier = point(178, 361, 0)
   cameras.slab(titanium, carrier.x, carrier.y, -.54, 16, 47.15, .78, 1.74, .11)
+  underside(cameras, rounded(89, 93, 267, 629, 18), film.board, -.93, [554, 275, 742, 603])
   lenses.forEach((unit, i) => {
     const [l, t, r, b, sl, st, sr, sb] = sensors[i]
     part(cameras, rounded(l, t, r, b, 15), film.structure, titanium, 2.31, 2.48, [sl, st, sr, sb])
     const cy = [177, 365, 554][i]
     const c = point(178, cy, 0)
+    // Shield cans, flex terminals and the coated rear element of each lens.
+    cameras.slab(graphite, c.x, c.y, -1.02, 13.9, 12.6, .14, 1.3, .04)
+    underside(cameras, rounded(104, cy - 69, 252, cy + 69, 12), film.screen, -1.09,
+      [558, 206, 780, 375])
+    underside(cameras, rounded(127, cy + 43, 231, cy + 69, 3), film.structure, -1.11,
+      [375, 241, 485, 282])
     cameras.ring(graphite, c.x, c.y, 2.37, 7.24, .16)
     cameras.ring(chrome, c.x, c.y, 2.4, 7.45, .083)
     unit.disc(graphite, c.x, c.y, 3.04, 7.61, 1.43)
+    underside(unit, circle(178, cy, 86), film.structure, 2.325, [sl + 9, st + 6, sr - 9, sb - 7])
+    underside(unit, circle(178, cy, 67), film.optics, 2.30, [100, 99, 256, 255])
+    unit.ring(titanium, c.x, c.y, 2.27, 5.84, .17)
+    unit.ring(black, c.x, c.y, 2.26, 4.93, .12)
     unit.ring(chrome, c.x, c.y, 3.07, 7.54, .12)
     unit.disc(black, c.x, c.y, 4.59, 7.57, 1.72)
     unit.ring(titanium, c.x, c.y, 4.55, 7.5, .14)
@@ -127,12 +161,21 @@ export function makePhone(maps: Texture[]) {
     face(unit, circle(178, cy, 85), film.optics, 5.48)
   })
 
-  part(battery, rounded(100, 692, 801, 1444, 25), film.power, graphite, 2.03, 3.28,
-    [107, 117, 1173, 1264])
+  const cell = rounded(100, 692, 801, 1444, 25)
+  part(battery, cell, film.power, graphite, 2.03, 3.28, [107, 117, 1173, 1264])
+  underside(battery, cell, film.power, -1.25, [108, 120, 995, 1263])
+  // Two strips of removable adhesive on the underside of the pouch.
+  for (const x of [198, 542]) {
+    underside(battery, rounded(x, 731, x + 120, 1419, 10), film.structure, -1.28, [113, 314, 207, 934])
+    underside(battery, rounded(x + 21, 1385, x + 99, 1432, 6), film.structure, -1.30, [458, 1094, 524, 1137])
+  }
   // Only the winding annulus comes from the original teardown. The centre
   // is the same flat graphite as the backing sheet, with no central stud.
-  part(coil, rounded(215, 698, 673, 1196, 40), film.power, black, 2.25, .16,
-    [324, 348, 776, 847])
+  const ferrite = rounded(215, 698, 673, 1196, 40)
+  part(coil, ferrite, film.power, black, 2.25, .16, [324, 348, 776, 847])
+  underside(coil, ferrite, film.screen, 2.09, [140, 337, 597, 835])
+  underside(coil, circle(444, 924, 238), film.power, 2.07, [312, 219, 875, 782])
+  underside(coil, rounded(341, 1143, 477, 1192, 5), film.screen, 2.05, [469, 1432, 634, 1491])
   const pad = point(444, 924, 0)
   coil.disc(graphite, pad.x, pad.y, 2.18, 21, .16)
   face(coil, circle(444, 924, 240), film.power, 2.28, [328, 312, 803, 787])
@@ -142,13 +185,17 @@ export function makePhone(maps: Texture[]) {
 
   // A continuous daughterboard connects the USB socket and speaker to
   // the shield. Trace around the mounting holes and the port cutout.
-  part(port, outline(
+  const daughterboard = outline(
     105, 1471, 356, 1471, 370, 1500, 410, 1500, 424, 1467, 717, 1467,
     735, 1504, 789, 1504, 812, 1532, 812, 1599, 775, 1612, 775, 1646,
     742, 1646, 742, 1675, 696, 1675, 682, 1705, 509, 1705, 509, 1681,
     376, 1681, 361, 1669, 333, 1669, 325, 1691, 139, 1691, 114, 1670,
     114, 1615, 96, 1605, 96, 1551, 105, 1540,
-  ), film.board, graphite, .32, .91)
+  )
+  part(port, daughterboard, film.board, graphite, .32, .91)
+  underside(port, daughterboard, film.board, -.59, [296, 306, 745, 559])
+  underside(port, rounded(145, 1505, 328, 1662, 12), film.steel, -.62, [562, 1518, 698, 1666])
+  underside(port, rounded(383, 1550, 504, 1675, 7), film.steel, -.62, [389, 1621, 502, 1705])
   part(port, rounded(110, 1473, 351, 1559, 10), film.steel, graphite, 2.16, 1.84)
   part(port, rounded(154, 1581, 310, 1689, 12), film.steel, graphite, 2.04, 1.64)
   part(port, rounded(385, 1618, 502, 1705, 7), film.steel, metal, 2.13, 1.84)

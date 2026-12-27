@@ -68,7 +68,9 @@
   top: 0;
   height: 100vh;
   height: 100dvh;
-  overflow: hidden;
+  // The focused lock-screen controls travel outside the viewport during
+  // zoom. Clip them without creating a scroll container that pans to focus.
+  overflow: clip;
   touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
@@ -147,7 +149,7 @@
       font: 500 min(8.95vw, 14svh, 136px)/1 var(--mono);
       letter-spacing: -.039em;
       margin-left: -.041em;
-      span { margin-left: -.115em; color: var(--accent); }
+      span { margin-left: -.115em; color: var(--ember); }
     }
     p {
       max-width: 27ch;
@@ -314,21 +316,22 @@
 }
 
 @media (max-width: 675px) and (orientation: portrait), (max-aspect-ratio: 7/10) {
+  .blueprint { --gutter: var(--hero-gutter); }
   .blueprint-stage {
     --cx: 53.5%;
-    --cy: 62%;
-    --size: min(48svh, 101.5vw);
+    --cy: 59%;
+    --size: min(48dvh, 104.5vw);
     .greeting {
-      top: 14svh;
+      top: 15.5dvh;
       transform: translateY(calc((var(--intro) - 1) * 24px));
-      h1 { font-size: min(10.65vw, 6.3svh); }
+      h1 { font-size: min(11.1vw, 6.3svh); }
       br { display: none; }
       p { font-size: clamp(14px, 1.9svh, 17px); margin-top: .9em; max-width: 32ch; }
       .location { font-size: clamp(13px, 1.65svh, 15px); margin-top: .55em; }
     }
     .bio {
       top: auto;
-      bottom: 10svh;
+      bottom: max(7%, 22% - 78px);
       transform: translateY(calc((1 - var(--outro)) * 30px));
       width: calc(100% - 2 * var(--hero-gutter));
       font-size: clamp(16px, min(4.6vw, 2.3svh), 22px);
@@ -379,7 +382,7 @@
 
 // Without the animation, keep the exploded view and let the introduction
 // follow it in the document so the bio is still available at any text size.
-.blueprint.is-static {
+@mixin static-hero {
   .blueprint-stage {
     position: relative;
     height: auto;
@@ -388,8 +391,8 @@
     .greeting { top: 50dvh; }
     footer { top: calc(100dvh - var(--edge)); bottom: auto; transform: translateY(-100%); }
     @media (max-width: 675px) and (orientation: portrait), (max-aspect-ratio: 7/10) {
-      --cy: 62dvh;
-      .greeting { top: 14svh; }
+      --cy: 59dvh;
+      .greeting { top: 15.5dvh; }
     }
   }
   .bio {
@@ -405,4 +408,17 @@
     p { max-width: 56ch; }
     a { display: none; }
   }
+}
+
+.blueprint.is-static { @include static-hero; }
+
+@media (scripting: none) {
+  .blueprint.is-loading {
+    @include static-hero;
+    height: auto;
+    .explore span { display: none; }
+    .explore::after { content: 'View my work'; }
+  }
+  #work .slide-controls, #work .showcase svg { display: none; }
+  .portfolio .gallery .showcase { cursor: auto; pointer-events: none; }
 }

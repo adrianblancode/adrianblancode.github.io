@@ -98,16 +98,21 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
   scene.add(sun, fill)
 
   let w = 0, h = 0, fullWidth = 0, stacked = false
+  let pixelRatio = 1
   let fogReady = false
+  function resolution(ratio: number) {
+    renderer.setDrawingBufferSize(w, h, ratio)
+    uniforms.pixelRatio.value = ratio
+  }
+
   function resize(width: number, height: number) {
     w = width
     h = height
     stacked = (w <= 675 && h >= w) || w / h <= .7
-    renderer.setPixelRatio(Math.min(1.75, Math.max(1.1, window.devicePixelRatio), Math.sqrt(1800000 / (w * h))))
-    uniforms.pixelRatio.value = renderer.getPixelRatio()
-    renderer.setSize(w, h, false)
+    pixelRatio = Math.min(1.75, Math.max(1.1, window.devicePixelRatio), Math.sqrt(1800000 / (w * h)))
+    resolution(pixelRatio)
     // Offset from the viewport centre and scale, in CSS pixels.
-    if (stacked) landing.set(0, -.225 * h, Math.min(h * .425, w * 1.02))
+    if (stacked) landing.set(0, -.19 * h, Math.min(h * .45, w * 1.08))
     else landing.set(.23 * w, 0, Math.min(h * .83, w * .535))
 
     // The camera stays centred. Place the artwork on the panel itself.
@@ -128,7 +133,9 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     v.project(camera)
     return { x: (1 + v.x) * w / 2, y: (1 - v.y) * h / 2 }
   }
-  function draw(p: number, pitch: number, spin: number, zoom: number, reveal: number, now: number) {
+  function draw(p: number, pitch: number, spin: number, zoom: number, reveal: number, now: number, lowRes: boolean) {
+    const ratio = lowRes ? Math.min(pixelRatio, 1.25) : pixelRatio
+    if (ratio !== renderer.getPixelRatio()) resolution(ratio)
     const gather = smootherstep(p, 0, .468)
     sun.shadow.radius = lerp(6, 1.8, gather)
     // Carry a little rotation through the press as the last lens seats.
@@ -156,7 +163,7 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     powerKey.position.x = .82 * press
 
     const room = Math.max(100, Math.min(h * .8, h - 112))
-    const startSize = stacked ? Math.min(h * .48, w * 1.015) : Math.min(.69 * h, room - 20, w * .59, 710)
+    const startSize = stacked ? Math.min(h * .48, w * 1.045) : Math.min(.69 * h, room - 20, w * .59, 710)
     const bootSize = Math.min(w * 1.68, room, 790)
     const open = smootherstep(p, .025, .32)
     // Keep room for the outermost lens until it starts its travel.
@@ -173,7 +180,7 @@ export function createScene(canvas: HTMLCanvasElement, context: WebGL2RenderingC
     // Only the assembly has a lateral offset. Unlock is a straight zoom.
     const shift = stacked ? w * .035 * (1 - smootherstep(p, .37, .465)) : Math.min(w * .215, 310) * (1 - open)
     const centerX = w * .5 + shift
-    const centerY = h * (.5 + (stacked ? .12 * (1 - open) : 0))
+    const centerY = h * (.5 + (stacked ? .09 * (1 - open) : 0))
     camera.fov = MathUtils.radToDeg(2 * Math.atan(framing / height * h / (2 * camera.position.z)))
     camera.setViewOffset(w, h, w / 2 - centerX, h / 2 - centerY, w, h)
     phone.visible = zoom < 1

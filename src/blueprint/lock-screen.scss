@@ -4,21 +4,16 @@
   color: #f7f8fb;
   font-family: var(--mono);
 
-  .status, .shortcuts {
+  .status {
     position: absolute;
     left: 6%;
     right: 6%;
     display: flex;
     align-items: center;
-    justify-content: space-between;
     opacity: calc(1 - var(--unlock));
-  }
-
-  .status {
     top: 3.45%;
     transform: translateY(-50%);
-    font-size: calc(var(--mm) * 2.65);
-    font-weight: 600;
+    justify-content: flex-end;
     svg { width: 15%; }
   }
 
@@ -63,18 +58,5 @@
     outline-offset: -5px;
     &[hidden] { display: none; }
     &:active { cursor: grabbing; }
-  }
-
-  .shortcuts {
-    bottom: 3.1%;
-    transform: translateY(calc(var(--unlock) * 50%));
-    svg {
-      width: 13%;
-      padding: 3%;
-      fill: currentColor;
-      stroke: none;
-      border-radius: 50%;
-      background: #dce5ff25;
-    }
   }
 }

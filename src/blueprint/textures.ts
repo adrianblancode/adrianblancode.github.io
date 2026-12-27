@@ -64,8 +64,12 @@ type Bounds = [left: number, top: number, right: number, bottom: number]
 // its UVs point to the matching pixels in the assembled teardown. The hidden
 // surfaces use crops from the two views of the stripped chassis instead.
 export function face(group: Layer, shape: Shape, material: MeshStandardMaterial,
-                     z: number, crop?: Bounds) {
+                     z: number, crop?: Bounds, reverse = false) {
   const geo = new ShapeGeometry(shape, 16)
+  if (reverse) {
+    geo.index!.array.reverse()
+    geo.computeVertexNormals()
+  }
   const { position, uv } = geo.attributes
   geo.computeBoundingBox()
   const { min, max } = geo.boundingBox!
@@ -86,6 +90,13 @@ export function face(group: Layer, shape: Shape, material: MeshStandardMaterial,
   }
   if (disk) geo.setAttribute('disk', disk)
   group.part(material, geo, 0, 0, z)
+}
+
+// Put a separate finish on the underside, leaving the bevel and sidewalls
+// intact. Specify crops in viewing order so markings read from the back.
+export function underside(group: Layer, shape: Shape, material: MeshStandardMaterial,
+                          z: number, [l, t, r, b]: Bounds) {
+  face(group, shape, material, z - .012, [r, t, l, b], true)
 }
 
 export function part(group: Layer, shape: Shape, material: MeshStandardMaterial, edge: Material, z: number, depth: number, crop?: Bounds) {

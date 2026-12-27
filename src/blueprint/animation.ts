@@ -56,13 +56,19 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
   const cue = stage.querySelector<HTMLAnchorElement>('.explore')!
   const cueText = cue.querySelector('span')!
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const coarsePointer = matchMedia('(pointer: coarse)')
+  const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  const colors = getComputedStyle(root)
+  const paper = colors.getPropertyValue('--paper').trim()
+  const night = colors.getPropertyValue('--night').trim()
   const listeners = new AbortController()
   const { signal } = listeners
   let scene: ReturnType<typeof import('./scene').createScene> | undefined
   let w = 0, h = 0, length = 1, start = 0
   let frame = 0, idle = 0, lightFrame = 0, last = 0, progress = 0, target = 0
   let scrollSpeed = 0
-  let touchScroll = false
+  let slowFrames = 0
+  let scrollingHero = false
   let dy = 0, tiltY = 0
   let spin = 0, speed = 0, landing = 0
   let pose: ReturnType<NonNullable<typeof scene>['draw']> | undefined
@@ -72,9 +78,16 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
   } | null = null
   let visible = false, playing = false, painted = false
   let mouseTravel = 0
+  let touch: { id: number, x: number, y: number, tracing: boolean } | null = null
+
+  function setTheme(dark: boolean) {
+    const color = dark ? night : paper
+    if (theme && theme.content !== color) theme.content = color
+  }
 
   function endInspection() {
     mouseTravel = 0
+    touch = null
     scene?.lift()
   }
 
@@ -110,12 +123,17 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
 
   function readScroll() {
     endInspection()
+    // Deep links and the static layout can bypass the WebGL scene entirely.
+    if (!scene || !visible) setTheme(scrollY >= start + (length > 1 ? length : h * .5))
+    else if (scrollY >= start + length) setTheme(true)
     // Programmatic scroll positions may be rounded to whole CSS pixels.
     // Keep playback on its clock so slow devices and short screens finish.
     if (playing) return
     const next = (scrollY - start) / length
-    if (touchScroll && scene && !reduced.matches && progress < insideStart && !drag) {
-      const bounded = boundedTarget(next)
+    if (scrollingHero && !drag) {
+      // Let the swipe finish on the bio. Its remaining momentum must not
+      // carry the sticky stage off screen as soon as the animation ends.
+      const bounded = progress < insideStart ? boundedTarget(next) : Math.min(next, 1)
       if (Math.abs(next - bounded) * length > 1) return seek(bounded)
     }
     target = clamp(next)
@@ -148,7 +166,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
         scene?.render(now)
         shimmer()
       })
-    }, scene.moving ? 0 : 1000 / 24)
+    }, scene.moving ? 0 : 1000 / (progress >= insideStart ? 12 : 24))
   }
 
   function update(now: number) {
@@ -183,6 +201,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     const reveal = ramp(progress, unlockStart, insideStart)
     const unlock = smooth(ramp(reveal, 0, .16))
     const zoom = phoneZoom(progress)
+    setTheme(zoom >= .54 || scrollY >= start + length)
     const ease = 1 - Math.exp(-dt / (drag ? 52 : 165))
     tiltY += (dy - tiltY) * ease
     if (Math.abs(tiltY - dy) < .02) tiltY = dy
@@ -196,7 +215,15 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
       if (Math.abs(spin - landing) < .04 && Math.abs(speed) < .001) spin = speed = landing = 0
     }
     const angle = spin - Math.round(spin / 360) * 360
-    pose = scene.draw(p, tiltY * (1 - unlock), angle * (1 - unlock), zoom, reveal, now)
+    const animating = progress !== target || playing || tiltY !== dy ||
+      (!drag?.turn && (spin !== 0 || speed !== 0))
+    // Ignore isolated stalls. On sustained slow frames, trade resolution
+    // for motion until the next pause. Always land at full panel detail.
+    if (!animating) slowFrames = 0
+    else if (coarsePointer.matches && slowFrames < 8) {
+      slowFrames = Math.max(0, slowFrames + (dt > 28 ? 1 : -1))
+    }
+    pose = scene.draw(p, tiltY * (1 - unlock), angle * (1 - unlock), zoom, reveal, now, slowFrames >= 8 && zoom < 1)
     const { centerX, centerY, height, key, yaw, pitch, framing, wake } = pose
     const alignment = Math.cos(spin * Math.PI / 180)
 
@@ -238,8 +265,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
       painted = true
       setReady(true)
     }
-    if (progress !== target || playing || tiltY !== dy ||
-        (!drag?.turn && (spin || speed))) schedule()
+    if (animating) schedule()
     else {
       last = 0
       shimmer()
@@ -247,7 +273,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
   }
 
   function stop() {
-    touchScroll = false
+    scrollingHero = false
     playback(false)
   }
   stage.querySelectorAll('a').forEach(link => link.addEventListener('click', stop, { signal }))
@@ -277,18 +303,46 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     playback(true)
   }, { signal })
 
+  function tracePanel(e: PointerEvent) {
+    if (!scene) return
+    const bounds = stage.getBoundingClientRect()
+    const moving = scene.moving
+    scene.aim(e.clientX - bounds.left, e.clientY - bounds.top)
+    // Wake immediately instead of waiting for the next idle refresh.
+    if (!moving && scene.moving) {
+      stopShimmer()
+      shimmer()
+    }
+  }
+
   function inspectPanel(e: PointerEvent) {
     // Scrolling can place the stage under a stationary cursor. Only count
     // mouse travel after the reveal and its scroll easing have finished.
-    if (playing || progress !== target || e.pointerType !== 'mouse' || e.buttons ||
+    if (playing || progress !== target) return
+    if (touch?.id === e.pointerId) {
+      if (!touch.tracing) {
+        const dx = Math.abs(e.clientX - touch.x), dy = Math.abs(e.clientY - touch.y)
+        if (Math.max(dx, dy) < 8) return
+        if (dy >= dx) return endInspection()
+        touch.tracing = true
+      }
+      return tracePanel(e)
+    }
+    if (e.pointerType !== 'mouse' || e.buttons ||
         (!e.movementX && !e.movementY)) return
     mouseTravel += Math.hypot(e.movementX, e.movementY)
     if (mouseTravel < 4) return
-    const bounds = stage.getBoundingClientRect()
-    scene?.aim(e.clientX - bounds.left, e.clientY - bounds.top)
+    tracePanel(e)
   }
 
   stage.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' && scene && progress >= insideStart && progress === target) {
+      if (!e.isPrimary) return endInspection()
+      if (!(e.target as Element).closest('a,button,.bio')) {
+        touch = { id: e.pointerId, x: e.clientX, y: e.clientY, tracing: false }
+      }
+      return
+    }
     if (!scene || progress >= unlockStart || e.button || !e.isPrimary ||
         (e.target !== sensor && (e.target as Element).closest('a,button,input'))) return
     spun = false
@@ -303,6 +357,11 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
       angle: spin, lastX: e.clientX, lastTime: e.timeStamp }
     if (e.target === sensor) sensor.setPointerCapture(e.pointerId)
     else stage.setPointerCapture(e.pointerId)
+  }, { signal })
+  stage.addEventListener('pointerup', e => {
+    if (touch?.id !== e.pointerId) return
+    if (!touch.tracing && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 8) tracePanel(e)
+    endInspection()
   }, { signal })
   stage.addEventListener('pointercancel', endInspection, { signal })
   stage.addEventListener('pointermove', e => {
@@ -339,9 +398,14 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
       schedule()
     }
   }, { signal })
-  stage.addEventListener('wheel', e => {
-    if (reduced.matches || !scene || e.ctrlKey || !e.cancelable || progress >= insideStart) return
+  // Correcting scrollY can fire scrollend in the middle of a swipe. Keep
+  // bounding native momentum until the next interaction instead.
+  function beginScroll() {
     stop()
+    scrollingHero = !!scene && !reduced.matches && progress < insideStart && scrollY <= start + length
+  }
+  stage.addEventListener('wheel', e => {
+    if (!scrollingHero || !e.cancelable || e.ctrlKey) return
     const horizontal = progress < unlockStart && Math.abs(e.deltaX) > 1.2 * Math.abs(e.deltaY)
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
     const delta = (horizontal ? e.deltaX * 1.4 : e.deltaY) * unit / length
@@ -368,14 +432,16 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
   }, { rootMargin: '-1px 0px' })
   intersection.observe(root)
   window.addEventListener('scroll', readScroll, { signal, passive: true })
-  window.addEventListener('wheel', stop, { signal, passive: true })
+  window.addEventListener('wheel', e => {
+    if (!e.ctrlKey) beginScroll()
+  }, { signal, passive: true, capture: true })
   window.addEventListener('touchstart', e => {
-    stop()
-    touchScroll = e.touches.length === 1 && stage.contains(e.target as Node) && progress < insideStart
+    if (e.touches.length === 1 && stage.contains(e.target as Node)) beginScroll()
+    else stop()
   }, { signal, passive: true })
-  window.addEventListener('scrollend', () => { touchScroll = false }, { signal })
+  window.addEventListener('popstate', stop, { signal })
   window.addEventListener('keydown', e => {
-    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(e.key)) stop()
+    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Tab'].includes(e.key)) stop()
   }, { signal })
   document.addEventListener('visibilitychange', schedule, { signal })
   canvas.addEventListener('webglcontextlost', e => {
@@ -402,6 +468,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     stage.removeAttribute('style')
     stage.classList.remove('level', 'inside', 'entering')
     bio.inert = false
+    setTheme(scrollY >= start + h * .5)
   }
 
   let loading = false
