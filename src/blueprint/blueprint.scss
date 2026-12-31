@@ -14,8 +14,8 @@
   // Keep the scroll range stable during texture loading, including on reload.
   @media (prefers-reduced-motion: no-preference) {
     &.is-loading, &.is-ready {
-      height: 420vh;
-      height: calc(320svh + 100dvh);
+      height: 380vh;
+      height: calc(280svh + 100dvh);
     }
   }
   &.is-ready {
@@ -31,7 +31,9 @@
     text-decoration: none;
     cursor: pointer;
     transition: color .18s;
-    &:hover { color: var(--accent); }
+    @media (hover: hover) {
+      &:hover { color: var(--accent); }
+    }
   }
 
   button {
@@ -109,7 +111,8 @@
   }
   footer {
     bottom: var(--edge);
-    opacity: var(--intro);
+    opacity: calc(var(--intro) + var(--outro));
+    .work-label { display: none; }
   }
   .home img { width: 35px; filter: invert(1); -webkit-user-drag: none; }
 
@@ -135,7 +138,8 @@
     .device {
       mask-image: linear-gradient(to top, rgb(0 0 0 / calc(1 - var(--outro))), black 20%);
     }
-    footer { visibility: hidden; }
+    .assembly-label { display: none; }
+    .work-label { display: inline; }
   }
 
   .greeting {
@@ -262,15 +266,6 @@
       margin-top: 1.35em;
     }
     p + p { color: #cdd4e4; font-size: max(.92em, 15px); margin-top: 1.1em; }
-    a {
-      font: 500 .85em var(--mono);
-      letter-spacing: -.025em;
-      gap: .75em;
-      border-bottom: 1px solid;
-      margin-top: 2em;
-      padding-bottom: .4em;
-    }
-    svg { width: 1.1em; transform: rotate(135deg); }
   }
 
   footer {
@@ -331,17 +326,16 @@
     }
     .bio {
       top: auto;
-      bottom: max(7%, 22% - 78px);
+      bottom: max(98px, 22% - 28px);
       transform: translateY(calc((1 - var(--outro)) * 30px));
       width: calc(100% - 2 * var(--hero-gutter));
       font-size: clamp(16px, min(4.6vw, 2.3svh), 22px);
       h2 { font-size: min(18vw, 8.5svh); }
       p { margin-top: .82em; }
       p + p { margin-top: .72em; }
-      a { margin-top: 1.38em; }
       @media (max-height: 640px) {
         line-height: 1.35;
-        p, a { margin-top: .75em; }
+        p { margin-top: .75em; }
       }
     }
   }
@@ -355,7 +349,7 @@
     .bio {
       font-size: clamp(13px, min(3.8svh, 2.2vw), 16px);
       line-height: 1.37;
-      p, a { margin-top: 1em; }
+      p { margin-top: 1em; }
       p + p { font-size: .95em; }
     }
   }
@@ -367,22 +361,11 @@
 
 .blueprint {
   &:focus { outline: none; }
-  .skip {
-    position: absolute;
-    z-index: 4;
-    left: var(--gutter);
-    top: 0;
-    transform: translateY(-110%);
-    background: var(--night);
-    color: white;
-    padding: 12px;
-    &:focus { transform: translateY(8px); }
-  }
 }
 
 // Without the animation, keep the exploded view and let the introduction
 // follow it in the document so the bio is still available at any text size.
-@mixin static-hero {
+.blueprint.is-static {
   .blueprint-stage {
     position: relative;
     height: auto;
@@ -406,19 +389,5 @@
     --accent: var(--ember);
     padding: clamp(44px, 6vw, 88px) var(--hero-gutter) 0;
     p { max-width: 56ch; }
-    a { display: none; }
   }
-}
-
-.blueprint.is-static { @include static-hero; }
-
-@media (scripting: none) {
-  .blueprint.is-loading {
-    @include static-hero;
-    height: auto;
-    .explore span { display: none; }
-    .explore::after { content: 'View my work'; }
-  }
-  #work .slide-controls, #work .showcase svg { display: none; }
-  .portfolio .gallery .showcase { cursor: auto; pointer-events: none; }
 }

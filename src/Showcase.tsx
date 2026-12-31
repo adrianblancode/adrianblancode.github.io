@@ -98,7 +98,7 @@ export const showcases = {
   },
 } satisfies Record<string, Gallery>
 
-export default function Showcase({ gallery }: { gallery: Gallery }) {
+export default function Showcase({ gallery, interactive }: { gallery: Gallery, interactive: boolean }) {
   const { name, shots, backdrop } = gallery
   const multiple = shots.length > 1
   const viewer = useRef<HTMLDialogElement>(null)
@@ -160,6 +160,23 @@ export default function Showcase({ gallery }: { gallery: Gallery }) {
     if (e.key === 'ArrowLeft') move(-1)
     if (e.key === 'ArrowRight') move(1)
   }
+  const preview = (
+    <>
+      {backdrop && (
+        <img className="backdrop" src={backdrop} alt="" loading="lazy" decoding="async" draggable={false} />
+      )}
+      <span className={previewClass}>{images(false)}</span>
+    </>
+  )
+
+  if (!interactive) {
+    return (
+      <figure className="gallery" aria-label={name + ' images'}>
+        <a className="showcase" href={shots[0].src}>{preview}</a>
+      </figure>
+    )
+  }
+
   const controls = multiple && (
     <div className="slide-controls">
       <button type="button" aria-label="Previous image" onClick={() => move(-1)}>←</button>
@@ -181,10 +198,7 @@ export default function Showcase({ gallery }: { gallery: Gallery }) {
             setOpen(true)
             viewer.current?.showModal()
           }}>
-          {backdrop && (
-            <img className="backdrop" src={backdrop} alt="" loading="lazy" decoding="async" draggable={false} />
-          )}
-          <span className={previewClass}>{images(false)}</span>
+          {preview}
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M10 20H4v-6m0 6 6-6" /></svg>
         </button>
         {controls}

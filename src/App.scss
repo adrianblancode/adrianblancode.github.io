@@ -108,6 +108,42 @@ html:has(.viewer[open]) { overflow: hidden; }
       .story p { max-width: 58ch; }
       .showcase svg { width: 26px; padding: 5px; inset: auto 8px 8px auto; }
     }
+    .more-work {
+      position: relative;
+      --preview-height: clamp(176px, 16vw, 224px);
+    }
+    #more-projects {
+      outline: none;
+      &[inert] {
+        height: var(--preview-height);
+        overflow: clip;
+        mask-image: linear-gradient(black 16%, #000b 42%, transparent calc(100% - 62px));
+        .showcase svg { display: none; }
+      }
+    }
+    .toggle-work {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .75em;
+      padding: 14px;
+      margin: 0 auto 24px;
+      background: none;
+      border: none;
+      font: 500 .9rem var(--mono);
+      color: #f7f9ff;
+      cursor: pointer;
+      &:hover { color: var(--accent); }
+      svg { width: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; }
+      &[aria-expanded=true] svg { transform: rotate(180deg); }
+      &[aria-expanded=false] {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        padding-top: calc(var(--preview-height) - 62px);
+        &:focus-visible { outline-offset: -3px; }
+      }
+    }
   }
 
   .gallery, .viewer {
@@ -304,6 +340,14 @@ html:has(.viewer[open]) { overflow: hidden; }
     overflow: hidden;
     width: 10em;
     height: 3.2em;
+    // Keep a text heading for screen readers and text-only clients.
+    span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     img {
       display: block;
       position: absolute;

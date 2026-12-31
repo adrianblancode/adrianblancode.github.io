@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import BlueprintHero from './blueprint/BlueprintHero'
 import Showcase, { bontouchCase, framnaCase, playBeyondPlay, showcases, sjFeature } from './Showcase'
 import ok from './images/ok_logo.png'
@@ -30,7 +30,7 @@ const projects: Project[] = [
     paragraphs: [
       'OK is one of Denmark’s most widely used apps and Framna’s largest project in the Nordics. Over 1.5 million people use it for EV charging, fuel, parking and car washes.',
       'As Android platform lead, I’m responsible for the technical direction of a team of up to eight engineers. I’ve led a multi-year overhaul of the app’s architecture, including a full rewrite of its core product and payment flows.',
-      'I migrated a million lines of code to Kotlin coroutines overnight by rewriting three files in our threading library. I presented this work at droidcon Lisbon.',
+      'I migrated a million lines of code from Java threads to Kotlin coroutines overnight by rewriting three files in our threading library. I presented this work at droidcon Lisbon.',
       'I built a workflow our Android and iOS teams use to guide AI coding agents and check their changes against our engineering standards. I also developed an end-to-end testing system used across engineering and QA.',
     ],
     links: [
@@ -108,7 +108,61 @@ function External({ href, children, label }: { href: string, children: string, l
   )
 }
 
-function Work() {
+const featured = projects.filter(project => showcases[project.gallery].shots.length > 1)
+const compact = projects.filter(project => showcases[project.gallery].shots.length === 1)
+
+function Work({ interactive }: { interactive: boolean }) {
+  const [expanded, setExpanded] = useState(false)
+  const more = useRef<HTMLDivElement>(null)
+  const collapsed = interactive && !expanded
+
+  // Keep the full list in the static page and open it for project permalinks.
+  useLayoutEffect(() => {
+    if (!interactive) return
+    const revealTarget = () => {
+      const target = document.getElementById(location.hash.slice(1))
+      if (target && more.current?.contains(target)) {
+        setExpanded(true)
+        requestAnimationFrame(() => target.scrollIntoView({ behavior: 'instant' }))
+      }
+    }
+    revealTarget()
+    window.addEventListener('hashchange', revealTarget)
+    return () => window.removeEventListener('hashchange', revealTarget)
+  }, [interactive])
+
+  function toggle() {
+    setExpanded(!expanded)
+    requestAnimationFrame(() => {
+      if (expanded) more.current?.scrollIntoView({ block: 'center', behavior: 'instant' })
+      else more.current?.focus({ preventScroll: true })
+    })
+  }
+
+  function project({ company, id, logo, gallery, paragraphs, links }: Project) {
+    return (
+      <article id={id} key={id} className={showcases[gallery].shots.length > 1 ? 'featured' : 'compact'}>
+        <div className="project-copy">
+          <h3 className="brand">
+            <span>{company}</span>
+            <img src={logo} alt="" loading="lazy" />
+          </h3>
+          <div className="story">
+            {paragraphs.map(text => <p key={text}>{text}</p>)}
+          </div>
+          {links && (
+            <div className="project-links">
+              {links.map(([title, url]) => (
+                <External key={url} href={url} label={company + ' · ' + title}>{title}</External>
+              ))}
+            </div>
+          )}
+        </div>
+        <Showcase gallery={showcases[gallery]} interactive={interactive} />
+      </article>
+    )
+  }
+
   return (
     <section id="work" aria-labelledby="work-title">
       <header>
@@ -116,24 +170,19 @@ function Work() {
         <External href={files + 'Adrian_Blanco_CV.pdf'}>Full CV</External>
       </header>
       <div className="projects">
-        {projects.map(({ company, id, logo, gallery, paragraphs, links }) => (
-          <article id={id} key={id} className={showcases[gallery].shots.length > 1 ? 'featured' : 'compact'}>
-            <div className="project-copy">
-              <h3 className="brand"><img src={logo} alt={company} loading="lazy" /></h3>
-              <div className="story">
-                {paragraphs.map(text => <p key={text}>{text}</p>)}
-              </div>
-              {links && (
-                <div className="project-links">
-                  {links.map(([title, url]) => (
-                    <External key={url} href={url} label={company + ' · ' + title}>{title}</External>
-                  ))}
-                </div>
-              )}
-            </div>
-            <Showcase gallery={showcases[gallery]} />
-          </article>
-        ))}
+        {featured.map(project)}
+        <div className="more-work">
+          <div id="more-projects" ref={more} tabIndex={-1} inert={collapsed}>
+            {compact.map(project)}
+          </div>
+          {interactive && (
+            <button type="button" className="toggle-work" aria-controls="more-projects"
+              aria-expanded={expanded} onClick={toggle}>
+              {expanded ? 'Show less' : 'Show more projects'}
+              <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m2 5 6 6 6-6" /></svg>
+            </button>
+          )}
+        </div>
       </div>
     </section>
   )
@@ -179,7 +228,7 @@ function Background() {
           </article>
           <article>
             <h3>Cheddar</h3>
-            <p>A Hacker News reader for Android, written in Kotlin with Jetpack Compose.</p>
+            <p>A Hacker News reader for Android.</p>
             <figure>
               <blockquote cite="https://github.com/adrianblancode/Cheddar#media">
                 “Well-designed social news readers of this caliber do not come very often”
@@ -198,19 +247,23 @@ function Background() {
 }
 
 export default function App() {
+  // The initial render is also the standalone HTML published to GitHub Pages.
+  const [interactive, setInteractive] = useState(false)
+  useLayoutEffect(() => setInteractive(true), [])
+
   // On a direct visit the browser can resolve the fragment before React
   // has rendered the projects. Preserve restored positions on back/forward.
   useLayoutEffect(() => {
-    if (location.hash && !window.scrollY) {
+    if (interactive && location.hash && !window.scrollY) {
       document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
     }
-  }, [])
+  }, [interactive])
 
   return (
     <main id="app">
-      <BlueprintHero />
+      <BlueprintHero interactive={interactive} />
       <div className="portfolio">
-        <Work />
+        <Work interactive={interactive} />
         <Background />
         <footer>
           <a href="mailto:adrianblancode@gmail.com">adrianblancode@gmail.com</a>

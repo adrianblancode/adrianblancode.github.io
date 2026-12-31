@@ -15,17 +15,20 @@ function Arrow() {
   return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M3 3h10v10" /></svg>
 }
 
-function BlueprintHero() {
+function BlueprintHero({ interactive }: { interactive: boolean }) {
   const root = useRef<HTMLElement>(null)
   const [ready, setReady] = useState<boolean>()
 
-  useEffect(() => mountAnimation(root.current!, setReady), [])
+  useEffect(() => {
+    if (interactive) return mountAnimation(root.current!, setReady)
+  }, [interactive])
+
+  const mode = !interactive || ready === false ? 'static' : ready ? 'ready' : 'loading'
 
   return (
     <section ref={root} id="intro" aria-label="Introduction" tabIndex={-1}
-      className={`blueprint${ready === undefined ? ' is-loading' : ready ? ' is-ready' : ' is-static'}`}>
+      className={`blueprint is-${mode}`}>
       <div className="blueprint-stage">
-        <a className="skip" href="#work">Skip to selected work</a>
         <header>
           <a className="home" href="#intro" aria-label="Adrian Blanco, back to introduction">
             <img src={mark} alt="" />
@@ -52,25 +55,29 @@ function BlueprintHero() {
         </div>
 
         <div className="ground" aria-hidden="true" />
-        <canvas className="device" aria-label="A three-dimensional phone assembling as you scroll" />
-        <LockScreen />
-        <svg className="power-click" aria-hidden="true" viewBox="-24 -12 24 24">
-          <path d="M-6 0h-8 M-5.2 -3l-6.9 -4 M-5.2 3l-6.9 4" />
-        </svg>
-        <div className="boot" aria-hidden="true">
-          <div>Powered by <span>adrian</span></div>
-        </div>
+        {interactive && (
+          <>
+            <canvas className="device" aria-label="A three-dimensional phone assembling as you scroll" />
+            <LockScreen />
+            <svg className="power-click" aria-hidden="true" viewBox="-24 -12 24 24">
+              <path d="M-6 0h-8 M-5.2 -3l-6.9 -4 M-5.2 3l-6.9 4" />
+            </svg>
+            <div className="boot" aria-hidden="true">
+              <div>Powered by <span>adrian</span></div>
+            </div>
+          </>
+        )}
         <div className="bio">
           <h2 lang="sv">Hej<span>!</span></h2>
           <p>I’m Adrian Blanco, a Swedish software engineer living in Copenhagen.</p>
           <p>Over the past decade, I’ve worked on everything from Android apps and backend to hardware and operating systems.</p>
-          <a href="#work">View my work <Arrow /></a>
         </div>
 
         <footer>
           <a className="explore" href="#work">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v19m-8-8 8 8 8-8" /></svg>
-            <span>Scroll to assemble</span>
+            <span className="assembly-label">{ready ? 'Scroll to assemble' : 'View my work'}</span>
+            {ready && <span className="work-label">Selected work</span>}
           </a>
         </footer>
       </div>

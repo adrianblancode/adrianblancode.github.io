@@ -19,4 +19,20 @@ const html = await readFile(path, 'utf8')
 const root = '<div id="root"></div>'
 if (!html.includes(root)) throw new Error('Missing React root in built HTML')
 const markup = renderToString(createElement(App))
+
+// Fail the Pages build if essential content starts depending on JavaScript.
+const plainText = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+if (!plainText(markup).includes('Adrian Blanco') || !markup.includes('Adrian_Blanco_CV.pdf')) {
+  throw new Error('Missing static introduction or CV link')
+}
+const projects = [...markup.matchAll(/<article\b[^>]* id="([^"]+)"[^>]*>(.*?)<\/article>/gs)]
+if (!projects.length) throw new Error('Missing static work section')
+for (const [, id, project] of projects) {
+  const heading = project.match(/<h3\b.*?<\/h3>/s)
+  const description = project.match(/<p>.*?<\/p>/s)
+  if (!plainText(heading?.[0] ?? '') || !plainText(description?.[0] ?? '')) {
+    throw new Error(`Missing static heading or description for ${id}`)
+  }
+}
+
 await writeFile(path, html.replace(root, () => `<div id="root">${markup}</div>`))

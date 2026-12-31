@@ -20,8 +20,11 @@ const hardwareDuration = .68
 const spinStart = .4 * hardwareDuration
 const lockStart = .735 * hardwareDuration
 const unlockStart = .55
-// Reserve the last half viewport for the fully revealed introduction.
+// Keep the original 320svh timing through the zoom. End the sticky stage
+// at 280svh (blueprint.scss), about 12svh after the bio finishes appearing.
 const insideStart = .838
+const timelineEnd = 280 / 320
+const clampTime = (time: number) => Math.max(0, Math.min(time, timelineEnd))
 
 // The scene exponentiates zoom, so a linear middle section gives the same
 // percentage growth per frame. Match its slope at both ends of the glide.
@@ -54,7 +57,6 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
   const header = stage.querySelector('header')!
   const sensor = stage.querySelector<HTMLButtonElement>('.unlock')!
   const cue = stage.querySelector<HTMLAnchorElement>('.explore')!
-  const cueText = cue.querySelector('span')!
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const coarsePointer = matchMedia('(pointer: coarse)')
   const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
@@ -64,11 +66,12 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
   const listeners = new AbortController()
   const { signal } = listeners
   let scene: ReturnType<typeof import('./scene').createScene> | undefined
-  let w = 0, h = 0, length = 1, start = 0
+  let w = 0, h = 0, length = 1, start = 0, end = 0
   let frame = 0, idle = 0, lightFrame = 0, last = 0, progress = 0, target = 0
   let scrollSpeed = 0
   let slowFrames = 0
   let scrollingHero = false
+  let swipe: { x: number, y: number, time: number, velocity: number, vertical: boolean } | null = null
   let dy = 0, tiltY = 0
   let spin = 0, speed = 0, landing = 0
   let pose: ReturnType<NonNullable<typeof scene>['draw']> | undefined
@@ -96,7 +99,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     playing = value
     if (value) {
       // Start on the visible frame even if a wheel gesture is settling.
-      seek(progress >= .999 ? 0 : progress)
+      seek(progress)
       last = 0
     }
     schedule()
@@ -104,7 +107,8 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
 
   function measure() {
     start = root.getBoundingClientRect().top + scrollY
-    length = Math.max(1, root.offsetHeight - stage.offsetHeight)
+    end = start + root.offsetHeight - stage.offsetHeight
+    length = Math.max(1, (end - start) / timelineEnd)
     w = stage.clientWidth
     h = stage.clientHeight
     if (scene && w && h) {
@@ -114,35 +118,33 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     readScroll()
   }
 
-  // Keep at most a short gesture queued ahead of the visible frame.
-  // Beyond the animation the document scrolls freely, including the bio.
-  function boundedTarget(requested: number) {
+  // Consume the gesture before the browser scrolls the stage off screen.
+  // When the speed limit drops, let the animation catch up without ever
+  // pulling the page backwards during a forward swipe.
+  function scrub(pixels: number) {
     const lead = speedLimit(progress) * 250
-    return Math.max(progress - lead, Math.min(requested, progress + lead))
+    const requested = target + pixels / length
+    const next = pixels > 0
+      ? Math.min(requested, Math.max(target, progress + lead))
+      : Math.max(requested, Math.min(target, progress - lead))
+    if (clampTime(next) !== target) seek(next)
   }
 
   function readScroll() {
     endInspection()
     // Deep links and the static layout can bypass the WebGL scene entirely.
-    if (!scene || !visible) setTheme(scrollY >= start + (length > 1 ? length : h * .5))
-    else if (scrollY >= start + length) setTheme(true)
+    if (!scene || !visible) setTheme(scrollY >= (end > start ? end : start + h * .5))
+    else if (scrollY >= end) setTheme(true)
     // Programmatic scroll positions may be rounded to whole CSS pixels.
     // Keep playback on its clock so slow devices and short screens finish.
     if (playing) return
-    const next = (scrollY - start) / length
-    if (scrollingHero && !drag) {
-      // Let the swipe finish on the bio. Its remaining momentum must not
-      // carry the sticky stage off screen as soon as the animation ends.
-      const bounded = progress < insideStart ? boundedTarget(next) : Math.min(next, 1)
-      if (Math.abs(next - bounded) * length > 1) return seek(bounded)
-    }
-    target = clamp(next)
-    if (pose && progress === 1 && target === 1 && idle) return
+    target = clampTime((scrollY - start) / length)
+    if (pose && progress === timelineEnd && target === timelineEnd && idle) return
     schedule()
   }
 
   function seek(p: number) {
-    target = clamp(p)
+    target = clampTime(p)
     window.scrollTo({ top: start + target * length, behavior: 'instant' })
     schedule()
   }
@@ -193,7 +195,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
       const step = (error + q * stepTime) * decay - error
       const limit = speedLimit(progress)
       scrollSpeed = Math.max(-limit, Math.min((scrollSpeed - k * q * stepTime) * decay, limit))
-      progress = clamp(progress + Math.max(-limit * stepTime, Math.min(step, limit * stepTime)))
+      progress = clampTime(progress + Math.max(-limit * stepTime, Math.min(step, limit * stepTime)))
     }
     // Keep the original hardware beats together. The final part of the
     // scroll belongs to the lock, the camera move and the live page.
@@ -201,7 +203,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     const reveal = ramp(progress, unlockStart, insideStart)
     const unlock = smooth(ramp(reveal, 0, .16))
     const zoom = phoneZoom(progress)
-    setTheme(zoom >= .54 || scrollY >= start + length)
+    setTheme(zoom >= .54 || scrollY >= end)
     const ease = 1 - Math.exp(-dt / (drag ? 52 : 165))
     tiltY += (dy - tiltY) * ease
     if (Math.abs(tiltY - dy) < .02) tiltY = dy
@@ -232,7 +234,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     const intro = smooth(ramp(reveal, .845, 1))
     const greeting = 1 - smooth(ramp(p, .008, .149))
     stage.style.setProperty('--intro', String(greeting))
-    cue.inert = greeting === 0
+    cue.inert = greeting + intro === 0
     stage.style.setProperty('--framing', String(framing))
     stage.style.setProperty('--lit', String(smooth(ramp(wake, .1, .95))))
     stage.style.setProperty('--boot', String(boot))
@@ -274,6 +276,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
 
   function stop() {
     scrollingHero = false
+    swipe = null
     playback(false)
   }
   stage.querySelectorAll('a').forEach(link => link.addEventListener('click', stop, { signal }))
@@ -298,7 +301,7 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     if (!spun || e.detail === 0) playback(true)
   }, { signal })
   cue.addEventListener('click', e => {
-    if (!scene || reduced.matches) return stop()
+    if (!scene || reduced.matches || progress >= unlockStart) return stop()
     e.preventDefault()
     playback(true)
   }, { signal })
@@ -365,6 +368,8 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
   }, { signal })
   stage.addEventListener('pointercancel', endInspection, { signal })
   stage.addEventListener('pointermove', e => {
+    if (swipe && e.pointerType === 'touch' &&
+        (swipe.vertical || Math.abs(e.clientY - swipe.y) >= Math.abs(e.clientX - swipe.x))) return
     if (scene && e.isPrimary && progress >= insideStart) {
       inspectPanel(e)
       return
@@ -398,23 +403,72 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
       schedule()
     }
   }, { signal })
-  // Correcting scrollY can fire scrollend in the middle of a swipe. Keep
-  // bounding native momentum until the next interaction instead.
   function beginScroll() {
     stop()
-    scrollingHero = !!scene && !reduced.matches && progress < insideStart && scrollY <= start + length
+    scrollingHero = !!scene && !reduced.matches && progress < insideStart && scrollY <= end
   }
+
+  // Only take over vertical swipes that begin during the animation.
+  stage.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return stop()
+    beginScroll()
+    if (!scrollingHero) return
+    const { clientX: x, clientY: y } = e.touches[0]
+    swipe = { x, y, time: e.timeStamp, velocity: 0, vertical: false }
+  }, { signal, passive: true })
+  stage.addEventListener('touchmove', e => {
+    if (!swipe || !e.cancelable || e.touches.length !== 1) return
+    const { clientX, clientY } = e.touches[0]
+    const delta = swipe.y - clientY
+    if (!swipe.vertical) {
+      if (Math.abs(clientX - swipe.x) > Math.abs(delta)) return stop()
+      swipe.vertical = true
+      drag = null
+    }
+    e.preventDefault()
+    swipe.velocity = delta / Math.max(8, e.timeStamp - swipe.time)
+    swipe.time = e.timeStamp
+    swipe.y = clientY
+    // The browser can't resume a canceled pan halfway through. Once the bio
+    // is visible, follow the finger across the boundary in either direction.
+    if (progress >= insideStart || scrollY > end) {
+      window.scrollBy({ top: delta, behavior: 'instant' })
+    } else {
+      scrub(delta)
+    }
+  }, { signal, passive: false })
+  stage.addEventListener('touchend', e => {
+    // Let the existing damped timeline carry a short flick to rest. No
+    // native momentum is left to fight at the end of the sticky stage.
+    if (swipe?.vertical && scrollY < end && e.timeStamp - swipe.time < 80) {
+      const limit = speedLimit(progress) * 350
+      const coast = swipe.velocity * 150 / length
+      if (target > 0 && target < timelineEnd) seek(target + Math.max(-limit, Math.min(limit, coast)))
+    }
+    swipe = null
+  }, { signal, passive: true })
+  stage.addEventListener('touchcancel', () => { swipe = null }, { signal, passive: true })
+  // Wheel input has no touchend. Compare pixel deltas with a decaying peak
+  // so a fading tail stops on the bio, but steady scrolling passes through.
+  let wheelTime = -Infinity, peakDelta = 0, wheelSamples = 0
+  window.addEventListener('wheel', e => {
+    if (e.ctrlKey) return
+    const continuing = scrollingHero && e.deltaMode === WheelEvent.DOM_DELTA_PIXEL &&
+      e.timeStamp - wheelTime < 150 && peakDelta > 0 && e.deltaY > 0
+    // The first few samples of a fling can be level before it slows down.
+    wheelSamples = continuing ? wheelSamples + 1 : 1
+    const coasting = continuing && e.deltaY < peakDelta
+    if (!continuing || (progress >= insideStart && wheelSamples > 3 && !coasting)) beginScroll()
+    // Let a new stroke break out of a long tail, even after a huge flick.
+    peakDelta = coasting ? Math.max(e.deltaY, Math.min(peakDelta * .96, e.deltaY * 1.6 + 6)) : e.deltaY
+    wheelTime = e.timeStamp
+  }, { signal, passive: true, capture: true })
   stage.addEventListener('wheel', e => {
     if (!scrollingHero || !e.cancelable || e.ctrlKey) return
+    e.preventDefault()
     const horizontal = progress < unlockStart && Math.abs(e.deltaX) > 1.2 * Math.abs(e.deltaY)
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
-    const delta = (horizontal ? e.deltaX * 1.4 : e.deltaY) * unit / length
-    const requested = (scrollY - start) / length + delta
-    const bounded = boundedTarget(requested)
-    if (horizontal || bounded !== requested) {
-      e.preventDefault()
-      seek(bounded)
-    }
+    scrub((horizontal ? e.deltaX * 1.4 : e.deltaY) * unit)
   }, { signal, passive: false })
 
   const observer = new ResizeObserver(measure)
@@ -432,13 +486,6 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
   }, { rootMargin: '-1px 0px' })
   intersection.observe(root)
   window.addEventListener('scroll', readScroll, { signal, passive: true })
-  window.addEventListener('wheel', e => {
-    if (!e.ctrlKey) beginScroll()
-  }, { signal, passive: true, capture: true })
-  window.addEventListener('touchstart', e => {
-    if (e.touches.length === 1 && stage.contains(e.target as Node)) beginScroll()
-    else stop()
-  }, { signal, passive: true })
   window.addEventListener('popstate', stop, { signal })
   window.addEventListener('keydown', e => {
     if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Tab'].includes(e.key)) stop()
@@ -464,7 +511,6 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     setReady(false)
     drag = null
     scrollSpeed = spin = speed = landing = dy = tiltY = 0
-    cueText.textContent = 'View my work'
     stage.removeAttribute('style')
     stage.classList.remove('level', 'inside', 'entering')
     bio.inert = false
@@ -494,7 +540,6 @@ export function mountAnimation(root: HTMLElement, setReady: (ready: boolean) => 
     ])
     if (signal.aborted || reduced.matches || scene || context.isContextLost()) return
     scene = createScene(canvas, context, images)
-    cueText.textContent = 'Scroll to assemble'
     measure()
     progress = target
   }
